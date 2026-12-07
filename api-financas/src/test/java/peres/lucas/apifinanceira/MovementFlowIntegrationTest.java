@@ -173,6 +173,87 @@ class MovementFlowIntegrationTest {
                         .header("X-XSRF-TOKEN", csrf.getValue())).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void historicoExigeAutenticacaoEParametrosValidos() throws Exception {
+        register("hist.valida@teste.com");
+        Cookie access = login("hist.valida@teste.com");
+
+        mockMvc.perform(get("/api/v1/movimentacoes/historico"))
+                .andExpect(status().isUnauthorized());
+
+        for (String invalidMonth : new String[]{"janeiro", "0000-01", "2025-13"}) {
+            mockMvc.perform(get("/api/v1/movimentacoes/historico").param("mes", invalidMonth).cookie(access))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.mensagem").isNotEmpty());
+        }
+
+        for (String invalidMeses : new String[]{"0", "25", "abc"}) {
+            mockMvc.perform(get("/api/v1/movimentacoes/historico")
+                            .param("mes", "2025-02")
+                            .param("meses", invalidMeses)
+                            .cookie(access))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.mensagem").isNotEmpty());
+        }
+    }
+
+    @Test
+    void historicoAgregaMesesEmOrdemCronologicaSemMisturarUsuarios() throws Exception {
+        register("ana.hist@teste.com");
+        register("bia.hist@teste.com");
+        Cookie ana = login("ana.hist@teste.com");
+        Cookie bia = login("bia.hist@teste.com");
+        Cookie csrf = csrf();
+
+        createMovement(ana, csrf, "900.00", "ENTRADA", "2024-02-29");
+        createMovement(ana, csrf, "1000.00", "ENTRADA", "2024-03-01");
+        createMovement(ana, csrf, "250.50", "SAIDA", "2024-11-15");
+        createMovement(ana, csrf, "2000.25", "ENTRADA", "2025-02-10");
+        createMovement(ana, csrf, "500.10", "SAIDA", "2025-02-28");
+        createMovement(ana, csrf, "888.00", "ENTRADA", "2025-03-01");
+        createMovement(bia, csrf, "777.00", "ENTRADA", "2025-02-10");
+
+        mockMvc.perform(get("/api/v1/movimentacoes/historico")
+                        .param("mes", "2025-02")
+                        .param("meses", "12")
+                        .cookie(ana))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referencia").value("2025-02"))
+                .andExpect(jsonPath("$.meses").value(12))
+                .andExpect(jsonPath("$.itens.length()").value(12))
+                .andExpect(jsonPath("$.itens[0].ano").value(2024))
+                .andExpect(jsonPath("$.itens[0].mes").value(3))
+                .andExpect(jsonPath("$.itens[0].entradas").value(1000.00))
+                .andExpect(jsonPath("$.itens[0].saidas").value(0))
+                .andExpect(jsonPath("$.itens[0].resultado").value(1000.00))
+                .andExpect(jsonPath("$.itens[1].ano").value(2024))
+                .andExpect(jsonPath("$.itens[1].mes").value(4))
+                .andExpect(jsonPath("$.itens[1].entradas").value(0))
+                .andExpect(jsonPath("$.itens[1].saidas").value(0))
+                .andExpect(jsonPath("$.itens[1].resultado").value(0))
+                .andExpect(jsonPath("$.itens[8].ano").value(2024))
+                .andExpect(jsonPath("$.itens[8].mes").value(11))
+                .andExpect(jsonPath("$.itens[8].entradas").value(0))
+                .andExpect(jsonPath("$.itens[8].saidas").value(250.50))
+                .andExpect(jsonPath("$.itens[8].resultado").value(-250.50))
+                .andExpect(jsonPath("$.itens[11].ano").value(2025))
+                .andExpect(jsonPath("$.itens[11].mes").value(2))
+                .andExpect(jsonPath("$.itens[11].entradas").value(2000.25))
+                .andExpect(jsonPath("$.itens[11].saidas").value(500.10))
+                .andExpect(jsonPath("$.itens[11].resultado").value(1500.15));
+
+        mockMvc.perform(get("/api/v1/movimentacoes/historico").cookie(ana))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meses").value(12))
+                .andExpect(jsonPath("$.itens.length()").value(12));
+
+        mockMvc.perform(get("/api/v1/movimentacoes/resumo").param("mes", "2025-02").cookie(ana))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalRegistros").value(5));
+    }
+
     private String createMovement(Cookie access, Cookie csrf, String value, String type, String date) throws Exception {
         String json = mockMvc.perform(post("/api/v1/movimentacoes").cookie(access, csrf)
                         .header("X-XSRF-TOKEN", csrf.getValue()).contentType(MediaType.APPLICATION_JSON)

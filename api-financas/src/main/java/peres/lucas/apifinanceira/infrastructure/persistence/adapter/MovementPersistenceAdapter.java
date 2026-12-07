@@ -3,6 +3,7 @@ package peres.lucas.apifinanceira.infrastructure.persistence.adapter;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
+import peres.lucas.apifinanceira.domain.model.MonthlyMovementTotal;
 import peres.lucas.apifinanceira.domain.model.Movement;
 import peres.lucas.apifinanceira.domain.model.MovementTotals;
 import peres.lucas.apifinanceira.domain.port.MovementRepositoryPort;
@@ -10,6 +11,7 @@ import peres.lucas.apifinanceira.infrastructure.persistence.entity.MovementEntit
 import peres.lucas.apifinanceira.infrastructure.persistence.repository.MovementJpaRepository;
 import peres.lucas.apifinanceira.infrastructure.persistence.repository.UserJpaRepository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -89,6 +91,19 @@ public class MovementPersistenceAdapter implements MovementRepositoryPort {
                         t.getMonthTotal(),
                         t.getMonthCount(),
                         t.getHistoryCount()
+                ))
+                .toList();
+    }
+
+    @Override
+    public List<MonthlyMovementTotal> summarizeByMonth(UUID userId, LocalDate start, LocalDate end) {
+        return movementRepository.summarizeByMonth(userId, start, end)
+                .stream()
+                .map(t -> new MonthlyMovementTotal(
+                        t.getAno(),
+                        t.getMes(),
+                        t.getEntradas() != null ? t.getEntradas() : BigDecimal.ZERO,
+                        t.getSaidas() != null ? t.getSaidas() : BigDecimal.ZERO
                 ))
                 .toList();
     }

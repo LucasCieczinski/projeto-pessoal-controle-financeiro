@@ -1,22 +1,34 @@
 package peres.lucas.apifinanceira.application.usecase;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import peres.lucas.apifinanceira.application.dto.CreateMovementRequestDto;
+import peres.lucas.apifinanceira.application.dto.MonthlyHistoryItemDto;
+import peres.lucas.apifinanceira.application.dto.MovementHistoryResponseDto;
+import peres.lucas.apifinanceira.application.dto.MovementResponseDto;
+import peres.lucas.apifinanceira.application.dto.MovementSummaryDto;
+import peres.lucas.apifinanceira.domain.exception.InvalidRequestException;
+import peres.lucas.apifinanceira.domain.exception.MovementNotFoundException;
+import peres.lucas.apifinanceira.domain.exception.UserNotFoundException;
+import peres.lucas.apifinanceira.domain.model.MonthlyMovementTotal;
 import peres.lucas.apifinanceira.domain.model.Movement;
 import peres.lucas.apifinanceira.domain.model.MovementTotals;
+import peres.lucas.apifinanceira.domain.model.MovementType;
 import peres.lucas.apifinanceira.domain.model.User;
 import peres.lucas.apifinanceira.domain.port.MovementRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
-import peres.lucas.apifinanceira.application.dto.CreateMovementRequestDto;
-import peres.lucas.apifinanceira.application.dto.MovementResponseDto;
-import peres.lucas.apifinanceira.application.dto.MovementSummaryDto;
-import peres.lucas.apifinanceira.domain.model.MovementType;
-import peres.lucas.apifinanceira.domain.exception.MovementNotFoundException;
-import peres.lucas.apifinanceira.domain.exception.UserNotFoundException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -24,10 +36,17 @@ public class MovementUseCase {
 
     private final MovementRepositoryPort movementRepository;
     private final UserRepositoryPort userRepository;
+    private final Clock clock;
 
+    @Autowired
     public MovementUseCase(MovementRepositoryPort movementRepository, UserRepositoryPort userRepository) {
+        this(movementRepository, userRepository, Clock.systemDefaultZone());
+    }
+
+    MovementUseCase(MovementRepositoryPort movementRepository, UserRepositoryPort userRepository, Clock clock) {
         this.movementRepository = movementRepository;
         this.userRepository = userRepository;
+        this.clock = Objects.requireNonNull(clock);
     }
 
     @Transactional(readOnly = true)
@@ -99,6 +118,46 @@ public class MovementUseCase {
 
         return new MovementSummaryDto(month.toString(), income, expense, result, balance.subtract(result),
                 balance, count, historyCount, recent);
+    }
+
+    @Transactional(readOnly = true)
+    public MovementHistoryResponseDto historicoMensal(YearMonth referencia, int meses, String email) {
+        if (meses < 1 || meses > 24) {
+            throw new InvalidRequestException("Informe um intervalo entre 1 e 24 meses");
+        }
+
+        YearMonth ref = referencia != null ? referencia : YearMonth.now(clock);
+        UUID userId = user(email).getId();
+        YearMonth firstMonth = ref.minusMonths(meses - 1L);
+        LocalDate start = firstMonth.atDay(1);
+        LocalDate end = ref.plusMonths(1).atDay(1);
+
+        Map<YearMonth, MonthlyMovementTotal> byMonth = new HashMap<>();
+        for (MonthlyMovementTotal item : movementRepository.summarizeByMonth(userId, start, end)) {
+            byMonth.put(YearMonth.of(item.ano(), item.mes()), item);
+        }
+
+        List<MonthlyHistoryItemDto> itens = new ArrayList<>(meses);
+        for (int i = 0; i < meses; i++) {
+            YearMonth current = firstMonth.plusMonths(i);
+            MonthlyMovementTotal total = byMonth.get(current);
+            BigDecimal entradas = scale2(total != null ? total.entradas() : BigDecimal.ZERO);
+            BigDecimal saidas = scale2(total != null ? total.saidas() : BigDecimal.ZERO);
+            BigDecimal resultado = scale2(entradas.subtract(saidas));
+            itens.add(new MonthlyHistoryItemDto(
+                    current.getYear(),
+                    current.getMonthValue(),
+                    entradas,
+                    saidas,
+                    resultado
+            ));
+        }
+
+        return new MovementHistoryResponseDto(ref.toString(), meses, itens);
+    }
+
+    private static BigDecimal scale2(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP);
     }
 
     private Movement ownedMovement(String email, UUID id) {

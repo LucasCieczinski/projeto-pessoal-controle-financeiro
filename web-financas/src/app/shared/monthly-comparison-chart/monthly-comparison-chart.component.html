@@ -1,0 +1,168 @@
+<section class="history-chart-card" aria-labelledby="history-chart-title">
+  <header class="history-chart-header">
+    <div>
+      <h2 id="history-chart-title">Evolução mensal</h2>
+      <p>Comparativo de entradas, saídas e resultado nos últimos {{ selectedMonths() }} meses</p>
+    </div>
+    <div class="period-toggle" role="group" aria-label="Janela de comparação mensal">
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="selectedMonths() === 6"
+        [attr.aria-pressed]="selectedMonths() === 6"
+        (click)="selectPeriod(6)"
+      >
+        6 meses
+      </button>
+      <button
+        type="button"
+        class="toggle-btn"
+        [class.active]="selectedMonths() === 12"
+        [attr.aria-pressed]="selectedMonths() === 12"
+        (click)="selectPeriod(12)"
+      >
+        12 meses
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="chart-state" role="status">
+      <span class="chart-loading-mark" aria-hidden="true"></span>
+      <p>Carregando evolução dos últimos {{ selectedMonths() }} meses...</p>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="chart-state chart-error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="retry-btn" (click)="requestRetry()">Tentar novamente</button>
+    </div>
+  } @else if (!hasData()) {
+    <div class="chart-state chart-empty">
+      <p>Sem lançamentos realizados nos últimos {{ selectedMonths() }} meses para comparar.</p>
+    </div>
+  } @else {
+    <div class="chart-legend" aria-hidden="true">
+      <span><i class="dot dot--income"></i> Entradas</span>
+      <span><i class="dot dot--expense"></i> Saídas</span>
+    </div>
+
+    <div class="chart-canvas-wrap">
+      <svg
+        class="comparison-svg"
+        [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight"
+        role="group"
+        [attr.aria-label]="
+          'Gráfico de barras comparando entradas e saídas nos últimos ' +
+          selectedMonths() +
+          ' meses'
+        "
+      >
+        @for (y of gridLines; track y) {
+          <line class="grid-line" x1="16" [attr.y1]="y" [attr.x2]="svgWidth - 16" [attr.y2]="y" />
+        }
+
+        @for (bar of bars(); track bar.key) {
+          <g
+            class="month-group"
+            [class.selected]="activeBar()?.key === bar.key"
+            tabindex="0"
+            role="button"
+            [attr.aria-pressed]="activeBar()?.key === bar.key"
+            [attr.aria-label]="bar.ariaLabel"
+            (click)="selectBar(bar.key)"
+            (focus)="selectBar(bar.key)"
+            (keydown)="onBarKeydown($event, bar.key)"
+          >
+            <rect
+              class="hit-area"
+              [attr.x]="bar.groupX"
+              y="8"
+              [attr.width]="bar.groupWidth"
+              [attr.height]="baselineY - 8"
+              rx="6"
+            />
+            <rect
+              class="bar bar--income"
+              [attr.x]="bar.incomeX"
+              [attr.y]="bar.incomeY"
+              [attr.width]="bar.barWidth"
+              [attr.height]="bar.incomeHeight"
+              rx="3"
+            />
+            <rect
+              class="bar bar--expense"
+              [attr.x]="bar.expenseX"
+              [attr.y]="bar.expenseY"
+              [attr.width]="bar.barWidth"
+              [attr.height]="bar.expenseHeight"
+              rx="3"
+            />
+            <text
+              class="axis-label"
+              [attr.x]="bar.labelX"
+              [attr.y]="svgHeight - 16"
+              text-anchor="middle"
+            >
+              {{ bar.shortLabel }}
+            </text>
+          </g>
+        }
+      </svg>
+    </div>
+
+    @if (activeBar(); as detail) {
+      <dl
+        class="selected-month-summary"
+        aria-live="polite"
+        aria-label="Detalhes do mês selecionado"
+      >
+        <div class="detail-month">
+          <dt>Competência</dt>
+          <dd>{{ detail.fullLabel }}</dd>
+        </div>
+        <div>
+          <dt>Entradas</dt>
+          <dd class="positive">{{ detail.entradasFormatted }}</dd>
+        </div>
+        <div>
+          <dt>Saídas</dt>
+          <dd class="negative">{{ detail.saidasFormatted }}</dd>
+        </div>
+        <div>
+          <dt>Resultado</dt>
+          <dd [class.positive]="detail.isPositiveResult" [class.negative]="detail.isNegativeResult">
+            {{ detail.resultadoFormatted }}
+          </dd>
+        </div>
+      </dl>
+    }
+
+    <table class="sr-only">
+      <caption>
+        Comparativo mensal dos últimos
+        {{
+          selectedMonths()
+        }}
+        meses
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Mês</th>
+          <th scope="col">Entradas</th>
+          <th scope="col">Saídas</th>
+          <th scope="col">Resultado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (bar of bars(); track bar.key) {
+          <tr>
+            <th scope="row">{{ bar.fullLabel }}</th>
+            <td>{{ bar.entradasFormatted }}</td>
+            <td>{{ bar.saidasFormatted }}</td>
+            <td>{{ bar.resultadoFormatted }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

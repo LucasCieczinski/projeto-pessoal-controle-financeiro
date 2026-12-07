@@ -13,6 +13,7 @@ import peres.lucas.apifinanceira.domain.model.CreditCard;
 import peres.lucas.apifinanceira.domain.model.Debt;
 import peres.lucas.apifinanceira.domain.model.DebtStatus;
 import peres.lucas.apifinanceira.domain.model.Income;
+import peres.lucas.apifinanceira.domain.model.MonthlyMovementTotal;
 import peres.lucas.apifinanceira.domain.model.Movement;
 import peres.lucas.apifinanceira.domain.model.MovementTotals;
 import peres.lucas.apifinanceira.domain.model.MovementType;
@@ -105,6 +106,7 @@ class CleanArchitectureTest {
                 Movement.class,
                 MovementType.class,
                 MovementTotals.class,
+                MonthlyMovementTotal.class,
                 AuthSession.class,
                 Income.class,
                 RecurringExpense.class,

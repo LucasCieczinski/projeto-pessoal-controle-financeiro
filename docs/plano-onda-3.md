@@ -76,27 +76,27 @@ CREATE INDEX idx_lista_desejos_usuario_status
 **Objetivo:** Permitir que o usuário enxergue a evolução mensal de **Entradas × Saídas × Resultado** ao longo dos últimos meses (padrão 12 meses) diretamente no painel `/inicio`, sem adicionar migrations ou dependências pesadas de gráficos.
 
 #### Checklist Backend (`api-financas`)
-- [ ] **Camada `domain` (Java puro):**
-  - [ ] Criar `domain.model.MonthlyMovementTotal` (ou record de domínio puro) representando ano, mês, total de entradas (`BigDecimal`), total de saídas (`BigDecimal`) e saldo/resultado calculado em `BigDecimal`.
-  - [ ] Estender `domain.port.MovementRepositoryPort` com `List<MonthlyMovementTotal> summarizeByMonth(UUID userId, LocalDate start, LocalDate end)`.
-- [ ] **Camada `infrastructure`:**
-  - [ ] Adicionar em `MovementJpaRepository` projeção/query JPQL única agregando por `year(m.dataMovimentacao)` e `month(m.dataMovimentacao)` filtrada por `m.user.id = :userId` e faixa de datas `[start, end)` (sem queries N+1).
-  - [ ] Implementar `summarizeByMonth` no `MovementPersistenceAdapter` (com suporte a dados esparsos).
-- [ ] **Camada `application` & `adapter`:**
-  - [ ] Criar `application.dto.MonthlyHistoryItemDto` (`ano`, `mes`, `entradas`, `saidas`, `resultado`) e `application.dto.MovementHistoryResponseDto` (`referencia`, `meses`, `itens`).
-  - [ ] Implementar `MovementUseCase.historicoMensal(YearMonth referencia, int meses, String email)` (`@Transactional(readOnly = true)`), validando `meses` entre `1` e `24` (default `12`, lançando `InvalidRequestException` fora do intervalo) e preenchendo meses sem lançamentos com `0.00` em ordem cronológica crescente.
-  - [ ] Expor `GET /api/v1/movimentacoes/historico` em `MovementController` aceitando `?mes=YYYY-MM` (opcional, default mês atual) e `?meses=12` (opcional, default `12`), extraindo identidade exclusivamente de `Principal`.
-- [ ] **Testes & Governança:**
-  - [ ] Atualizar `CleanArchitectureTest` caso novas classes/ports sejam adicionadas ao `domain`.
-  - [ ] Adicionar testes unitários (`MovementUseCaseTest` / domínio) cobrindo preenchimento de meses vazios, ordenação cronológica e validação de `meses`.
-  - [ ] Estender `MovementFlowIntegrationTest` (`MockMvc`) validando `401` sem sessão, `400` para parâmetros inválidos (`meses=0` ou `meses=25`), isolamento entre usuários (`ana` vs `bia`) e agregação precisa dos últimos 12 meses.
+- [x] **Camada `domain` (Java puro):**
+  - [x] Criar `domain.model.MonthlyMovementTotal` (ou record de domínio puro) representando ano, mês, total de entradas (`BigDecimal`), total de saídas (`BigDecimal`) e saldo/resultado calculado em `BigDecimal`.
+  - [x] Estender `domain.port.MovementRepositoryPort` com `List<MonthlyMovementTotal> summarizeByMonth(UUID userId, LocalDate start, LocalDate end)`.
+- [x] **Camada `infrastructure`:**
+  - [x] Adicionar em `MovementJpaRepository` projeção/query JPQL única agregando por `year(m.dataMovimentacao)` e `month(m.dataMovimentacao)` filtrada por `m.user.id = :userId` e faixa de datas `[start, end)` (sem queries N+1).
+  - [x] Implementar `summarizeByMonth` no `MovementPersistenceAdapter` (com suporte a dados esparsos).
+- [x] **Camada `application` & `adapter`:**
+  - [x] Criar `application.dto.MonthlyHistoryItemDto` (`ano`, `mes`, `entradas`, `saidas`, `resultado`) e `application.dto.MovementHistoryResponseDto` (`referencia`, `meses`, `itens`).
+  - [x] Implementar `MovementUseCase.historicoMensal(YearMonth referencia, int meses, String email)` (`@Transactional(readOnly = true)`), validando `meses` entre `1` e `24` (default `12`, lançando `InvalidRequestException` fora do intervalo) e preenchendo meses sem lançamentos com `0.00` em ordem cronológica crescente.
+  - [x] Expor `GET /api/v1/movimentacoes/historico` em `MovementController` aceitando `?mes=YYYY-MM` (opcional, default mês atual) e `?meses=12` (opcional, default `12`), extraindo identidade exclusivamente de `Principal`.
+- [x] **Testes & Governança:**
+  - [x] Atualizar `CleanArchitectureTest` caso novas classes/ports sejam adicionadas ao `domain`.
+  - [x] Adicionar testes unitários (`MovementUseCaseTest` / domínio) cobrindo preenchimento de meses vazios, ordenação cronológica e validação de `meses`.
+  - [x] Estender `MovementFlowIntegrationTest` (`MockMvc`) validando `401` sem sessão, `400` para parâmetros inválidos (`meses=0` ou `meses=25`), isolamento entre usuários (`ana` vs `bia`) e agregação precisa dos últimos 12 meses.
 
 #### Checklist Frontend (`web-financas`)
-- [ ] Estender `core/movements/movement.models.ts` (`MonthlyHistoryItem`, `MovementHistoryResponse`) e `MovementService.history(month: string, months = 12)`.
-- [ ] Atualizar `movement.service.spec.ts` cobrindo a chamada `GET /api/v1/movimentacoes/historico`.
-- [ ] Criar componente standalone reutilizável `MonthlyComparisonChartComponent` em `src/app/shared/monthly-comparison-chart/` usando SVG nativo leve, responsivo e acessível (comparando Entradas × Saídas × Resultado, toggle `6 meses` / `12 meses`, estado vazio e leitura via teclado/screen reader).
-- [ ] Integrar o gráfico comparativo no `HomeComponent` (`/inicio`) acompanhando a competência selecionada no `PeriodNavigationComponent` (com fallback gracioso sem quebrar os cards principais).
-- [ ] Criar `monthly-comparison-chart.component.spec.ts` e atualizar `home.component.spec.ts` no Vitest.
+- [x] Estender `core/movements/movement.models.ts` (`MonthlyHistoryItem`, `MovementHistoryResponse`) e `MovementService.history(month: string, months = 12)`.
+- [x] Atualizar `movement.service.spec.ts` cobrindo a chamada `GET /api/v1/movimentacoes/historico`.
+- [x] Criar componente standalone reutilizável `MonthlyComparisonChartComponent` em `src/app/shared/monthly-comparison-chart/` usando SVG nativo leve, responsivo e acessível (comparando Entradas × Saídas × Resultado, toggle `6 meses` / `12 meses`, estado vazio e leitura via teclado/screen reader).
+- [x] Integrar o gráfico comparativo no `HomeComponent` (`/inicio`) acompanhando a competência selecionada no `PeriodNavigationComponent` (com fallback gracioso sem quebrar os cards principais).
+- [x] Criar `monthly-comparison-chart.component.spec.ts` e atualizar `home.component.spec.ts` no Vitest.
 
 ---
 

@@ -1,0 +1,264 @@
+.history-chart-card {
+  margin: 0 20px 20px;
+  border: 1px solid #e1e5ee;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.history-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #e7eaf1;
+
+  h2 {
+    margin: 0;
+    color: #252b46;
+    font:
+      600 19px 'Segoe UI',
+      Arial,
+      sans-serif;
+    letter-spacing: -0.4px;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: #687087;
+    font-size: 12px;
+  }
+}
+
+.period-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid #d9dfeb;
+  border-radius: 8px;
+  background: #f5f7fb;
+  gap: 4px;
+}
+
+.toggle-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #5b637a;
+  font:
+    600 12px 'Segoe UI',
+    Arial,
+    sans-serif;
+  cursor: pointer;
+
+  &.active {
+    background: #202642;
+    color: #fff;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #202642;
+    outline-offset: 1px;
+  }
+}
+
+.chart-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 170px;
+  padding: 24px;
+  text-align: center;
+  color: #687087;
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.chart-loading-mark {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #dcd5e8;
+  border-top-color: #202642;
+  border-radius: 50%;
+  animation: chart-spin 800ms linear infinite;
+}
+
+.retry-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #d8d3e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #252b46;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3eff8;
+  }
+}
+
+.chart-legend {
+  display: flex;
+  gap: 18px;
+  padding: 14px 24px 4px;
+  color: #5b637a;
+  font-size: 12px;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+
+  &--income {
+    background: #2f9e76;
+  }
+
+  &--expense {
+    background: #e8876b;
+  }
+}
+
+.chart-canvas-wrap {
+  padding: 8px 16px 4px;
+  overflow-x: auto;
+}
+
+.comparison-svg {
+  display: block;
+  width: 100%;
+  min-width: 460px;
+  height: auto;
+}
+
+.grid-line {
+  stroke: #edf0f6;
+  stroke-width: 1;
+}
+
+.month-group {
+  cursor: pointer;
+
+  .hit-area {
+    fill: transparent;
+  }
+
+  &.selected .hit-area,
+  &:hover .hit-area {
+    fill: #f6f8fc;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #202642;
+  }
+}
+
+.bar--income {
+  fill: #2f9e76;
+}
+
+.bar--expense {
+  fill: #e8876b;
+}
+
+.axis-label {
+  fill: #687087;
+  font:
+    600 10px 'Segoe UI',
+    Arial,
+    sans-serif;
+}
+
+.selected-month-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 16px 24px;
+  border-top: 1px solid #e7eaf1;
+  background: #fbfcfe;
+
+  dt {
+    color: #687087;
+    font-size: 11px;
+  }
+
+  dd {
+    margin: 4px 0 0;
+    color: #252b46;
+    font:
+      700 15px 'Segoe UI',
+      Arial,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+
+    &.positive {
+      color: #1d805c;
+    }
+
+    &.negative {
+      color: #b9503f;
+    }
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes chart-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .selected-month-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .history-chart-card {
+    margin: 0 16px 16px;
+  }
+
+  .history-chart-header {
+    padding: 18px 20px 14px;
+  }
+
+  .selected-month-summary {
+    padding: 14px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-loading-mark {
+    animation: none;
+  }
+}

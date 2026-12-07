@@ -1,5 +1,6 @@
 package peres.lucas.apifinanceira.domain.port;
 
+import peres.lucas.apifinanceira.domain.model.MonthlyMovementTotal;
 import peres.lucas.apifinanceira.domain.model.Movement;
 import peres.lucas.apifinanceira.domain.model.MovementTotals;
 
@@ -27,4 +28,6 @@ public interface MovementRepositoryPort {
     List<Movement> findRecentForMonth(UUID userId, LocalDate start, LocalDate end, int limit);
 
     List<MovementTotals> summarize(UUID userId, LocalDate start, LocalDate end);
+
+    List<MonthlyMovementTotal> summarizeByMonth(UUID userId, LocalDate start, LocalDate end);
 }

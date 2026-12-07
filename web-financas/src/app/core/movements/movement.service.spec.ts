@@ -21,13 +21,18 @@ describe('MovementService', () => {
     const http = TestBed.inject(HttpTestingController);
 
     service.forMonth('2026-09').subscribe();
-    const listRequest = http.expectOne((request) => request.url === `${environment.apiUrl}/movimentacoes`);
+    const listRequest = http.expectOne(
+      (request) => request.url === `${environment.apiUrl}/movimentacoes`,
+    );
     expect(listRequest.request.params.get('mes')).toBe('2026-09');
     listRequest.flush([]);
 
     const movement = {
-      descricao: 'Mercado', valor: 42.5, tipo: 'SAIDA' as const,
-      categoria: 'Alimentação', dataMovimentacao: '2026-09-10',
+      descricao: 'Mercado',
+      valor: 42.5,
+      tipo: 'SAIDA' as const,
+      categoria: 'Alimentação',
+      dataMovimentacao: '2026-09-10',
     };
     service.create(movement).subscribe();
     expect(ensureCsrf).toHaveBeenCalledOnce();
@@ -52,6 +57,25 @@ describe('MovementService', () => {
     const summaryRequest = http.expectOne(`${environment.apiUrl}/movimentacoes/resumo?mes=2025-01`);
     expect(summaryRequest.request.method).toBe('GET');
     summaryRequest.flush({});
+
+    service.history('2025-02').subscribe();
+    const defaultHistoryReq = http.expectOne(
+      (request) => request.url === `${environment.apiUrl}/movimentacoes/historico`,
+    );
+    expect(defaultHistoryReq.request.method).toBe('GET');
+    expect(defaultHistoryReq.request.params.get('mes')).toBe('2025-02');
+    expect(defaultHistoryReq.request.params.get('meses')).toBe('12');
+    defaultHistoryReq.flush({ referencia: '2025-02', meses: 12, itens: [] });
+
+    service.history('2025-02', 6).subscribe();
+    const sixMonthsReq = http.expectOne(
+      (request) => request.url === `${environment.apiUrl}/movimentacoes/historico`,
+    );
+    expect(sixMonthsReq.request.params.get('mes')).toBe('2025-02');
+    expect(sixMonthsReq.request.params.get('meses')).toBe('6');
+    sixMonthsReq.flush({ referencia: '2025-02', meses: 6, itens: [] });
+
+    expect(ensureCsrf).toHaveBeenCalledTimes(3);
     http.verify();
   });
 });

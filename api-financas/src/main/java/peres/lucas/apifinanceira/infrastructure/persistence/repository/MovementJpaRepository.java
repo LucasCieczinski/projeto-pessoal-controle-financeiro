@@ -25,6 +25,13 @@ public interface MovementJpaRepository extends JpaRepository<MovementEntity, UUI
         long getHistoryCount();
     }
 
+    interface MonthlyTotals {
+        int getAno();
+        int getMes();
+        BigDecimal getEntradas();
+        BigDecimal getSaidas();
+    }
+
     @Query("select m.tipo as tipo, sum(m.valor) as total, "
             + "sum(case when m.dataMovimentacao >= :start then m.valor else 0 end) as monthTotal, "
             + "sum(case when m.dataMovimentacao >= :start then 1 else 0 end) as monthCount, "
@@ -40,4 +47,15 @@ public interface MovementJpaRepository extends JpaRepository<MovementEntity, UUI
     List<MovementEntity> findForMonth(@Param("userId") UUID userId,
                                       @Param("start") LocalDate start,
                                       @Param("end") LocalDate end, Pageable pageable);
+
+    @Query("select year(m.dataMovimentacao) as ano, month(m.dataMovimentacao) as mes, "
+            + "sum(case when m.tipo = peres.lucas.apifinanceira.domain.model.MovementType.ENTRADA then m.valor else 0 end) as entradas, "
+            + "sum(case when m.tipo = peres.lucas.apifinanceira.domain.model.MovementType.SAIDA then m.valor else 0 end) as saidas "
+            + "from MovementEntity m "
+            + "where m.user.id = :userId and m.dataMovimentacao >= :start and m.dataMovimentacao < :end "
+            + "group by year(m.dataMovimentacao), month(m.dataMovimentacao) "
+            + "order by year(m.dataMovimentacao) asc, month(m.dataMovimentacao) asc")
+    List<MonthlyTotals> summarizeByMonth(@Param("userId") UUID userId,
+                                         @Param("start") LocalDate start,
+                                         @Param("end") LocalDate end);
 }

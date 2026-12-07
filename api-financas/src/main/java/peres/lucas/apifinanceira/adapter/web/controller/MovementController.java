@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import peres.lucas.apifinanceira.infrastructure.config.ApiPaths;
 import peres.lucas.apifinanceira.application.dto.CreateMovementRequestDto;
+import peres.lucas.apifinanceira.application.dto.MovementHistoryResponseDto;
 import peres.lucas.apifinanceira.application.dto.MovementResponseDto;
 import peres.lucas.apifinanceira.application.dto.MovementSummaryDto;
 import peres.lucas.apifinanceira.domain.exception.InvalidRequestException;
@@ -47,6 +48,15 @@ public class MovementController {
     @GetMapping("/resumo")
     public MovementSummaryDto summary(@RequestParam(defaultValue = "") String mes, Principal principal) {
         return movementUseCase.summary(principal.getName(), parseMonth(mes));
+    }
+
+    @GetMapping("/historico")
+    public MovementHistoryResponseDto history(
+            @RequestParam(required = false) String mes,
+            @RequestParam(defaultValue = "12") int meses,
+            Principal principal) {
+        YearMonth referencia = (mes == null || mes.isBlank()) ? null : parseMonth(mes);
+        return movementUseCase.historicoMensal(referencia, meses, principal.getName());
     }
 
     @PutMapping("/{id}")
