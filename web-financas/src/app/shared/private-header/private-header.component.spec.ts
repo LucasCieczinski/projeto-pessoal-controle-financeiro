@@ -10,7 +10,12 @@ describe('PrivateHeaderComponent', () => {
   async function createFixture() {
     await TestBed.configureTestingModule({
       imports: [PrivateHeaderComponent],
-      providers: [provideRouter([{ path: 'cartoes', component: DummyRouteComponent }])],
+      providers: [
+        provideRouter([
+          { path: 'dividas', component: DummyRouteComponent },
+          { path: 'cartoes', component: DummyRouteComponent },
+        ]),
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(PrivateHeaderComponent);
     fixture.detectChanges();
@@ -32,11 +37,25 @@ describe('PrivateHeaderComponent', () => {
     expect(document.body.classList.contains('sidebar-expanded')).toBe(true);
   });
 
-  it('descreve a ação do botão de recolher/expandir em rótulo e dica', async () => {
+  it('descreve a ação do botão de recolher/expandir e expõe tooltips nos ícones', async () => {
     const fixture = await createFixture();
-    const button = fixture.nativeElement.querySelector('.menu-toggle') as HTMLButtonElement;
+    const page = fixture.nativeElement as HTMLElement;
+    const button = page.querySelector('.menu-toggle') as HTMLButtonElement;
     expect(button.getAttribute('aria-label')).toBe('Expandir navegação');
     expect(button.getAttribute('title')).toBe('Expandir navegação');
+
+    const navLinks = Array.from(page.querySelectorAll<HTMLAnchorElement>('.private-nav a'));
+    expect(navLinks.map((link) => link.getAttribute('title'))).toEqual([
+      'Resumo',
+      'Movimentações',
+      'Planejamento',
+      'Dívidas',
+      'Cartões',
+    ]);
+    expect(page.querySelector('.quick-action')?.getAttribute('title')).toBe('Nova movimentação');
+    expect(page.querySelector('.account-area .logout')?.getAttribute('title')).toBe(
+      'Sair da conta',
+    );
 
     button.click();
     fixture.detectChanges();
@@ -44,7 +63,7 @@ describe('PrivateHeaderComponent', () => {
     expect(button.getAttribute('title')).toBe('Recolher navegação');
   });
 
-  it('expõe o link Cartões na navegação principal, atalho rápido e remove itens "Em breve"', async () => {
+  it('expõe os 5 destinos principais na navegação desktop e atalho rápido', async () => {
     const fixture = await createFixture();
     const page = fixture.nativeElement as HTMLElement;
 
@@ -61,14 +80,13 @@ describe('PrivateHeaderComponent', () => {
     const quickAction = page.querySelector<HTMLAnchorElement>('.quick-action');
     expect(quickAction?.getAttribute('href')).toBe('/movimentacoes?novo=1');
     expect(quickAction?.textContent).toContain('Nova movimentação');
-
-    expect(page.querySelectorAll('.upcoming-item')).toHaveLength(0);
-    expect(page.querySelector('.upcoming-links')).toBeNull();
   });
 
-  it('oferece barra inferior com os destinos essenciais e ação de adicionar', async () => {
+  it('oferece barra inferior enxuta com 5 posições e ação central de adicionar', async () => {
     const fixture = await createFixture();
-    const bottomNav = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.bottom-nav');
+    const bottomNav = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.bottom-nav',
+    );
     expect(bottomNav?.getAttribute('aria-label')).toBe('Navegação rápida');
 
     const links = Array.from(bottomNav?.querySelectorAll('a') ?? []);
@@ -77,44 +95,63 @@ describe('PrivateHeaderComponent', () => {
       '/movimentacoes',
       '/movimentacoes?novo=1',
       '/planejamento',
-      '/dividas',
     ]);
+    expect(bottomNav?.querySelectorAll('a, button')).toHaveLength(5);
 
     const add = bottomNav?.querySelector<HTMLAnchorElement>('.bottom-nav__add');
     expect(add?.getAttribute('aria-label')).toBe('Nova movimentação');
   });
 
-  it('abre e fecha as ações da conta pelo avatar, expõe atalho para Cartões e emite logout', async () => {
+  it('abre o bottom-sheet Mais, fecha com Escape/backdrop, exibe Dívidas e Cartões e emite logout', async () => {
     const fixture = await createFixture();
+    fixture.componentRef.setInput('userName', 'Maria Clara');
+    fixture.detectChanges();
+
     const page = fixture.nativeElement as HTMLElement;
     const avatar = page.querySelector<HTMLButtonElement>('.mobile-avatar')!;
+    expect(avatar.textContent?.trim()).toBe('M');
+    expect(page.querySelector('.account-mark')?.textContent?.trim()).toBe('M');
+    expect(page.querySelector('.account-area strong')?.textContent?.trim()).toBe('Maria Clara');
+
     let logoutCount = 0;
     fixture.componentInstance.logoutRequested.subscribe(() => logoutCount++);
 
-    expect(avatar.getAttribute('aria-expanded')).toBe('false');
-    expect(page.querySelector('.mobile-account')).toBeNull();
     avatar.click();
     fixture.detectChanges();
-    expect(avatar.getAttribute('aria-expanded')).toBe('true');
-    const menu = page.querySelector('.mobile-account');
-    expect(menu).toBeTruthy();
+    const sheet = page.querySelector<HTMLElement>('.mobile-account');
+    expect(sheet).toBeTruthy();
+    expect(sheet?.getAttribute('role')).toBe('dialog');
+    expect(sheet?.getAttribute('aria-modal')).toBe('true');
 
-    const cardsShortcut = menu!.querySelector<HTMLAnchorElement>('a[href="/cartoes"]');
+    const debtShortcut = sheet!.querySelector<HTMLAnchorElement>('a[href="/dividas"]');
+    const cardsShortcut = sheet!.querySelector<HTMLAnchorElement>('a[href="/cartoes"]');
+    expect(debtShortcut).toBeTruthy();
     expect(cardsShortcut).toBeTruthy();
-    expect(cardsShortcut?.textContent).toContain('Cartões de crédito');
-    cardsShortcut!.click();
-    await fixture.whenStable();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
-    expect(TestBed.inject(Router).url).toBe('/cartoes');
     expect(page.querySelector('.mobile-account')).toBeNull();
 
     const moreButton = page.querySelector<HTMLButtonElement>('.bottom-nav__more')!;
     moreButton.click();
     fixture.detectChanges();
-    const reopenedMenu = page.querySelector('.mobile-account');
-    expect(reopenedMenu).toBeTruthy();
+    expect(page.querySelector('.mobile-account')).toBeTruthy();
 
-    reopenedMenu!.querySelector<HTMLButtonElement>('.logout')!.click();
+    page.querySelector<HTMLElement>('.mobile-sheet-backdrop')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.mobile-account')).toBeNull();
+
+    moreButton.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLAnchorElement>('.mobile-account a[href="/cartoes"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/cartoes');
+    expect(page.querySelector('.mobile-account')).toBeNull();
+
+    moreButton.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('.mobile-account .logout')!.click();
     fixture.detectChanges();
     expect(logoutCount).toBe(1);
     expect(page.querySelector('.mobile-account')).toBeNull();
@@ -125,6 +162,8 @@ describe('PrivateHeaderComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.header-context')).toBeNull();
     fixture.componentRef.setInput('context', 'Outubro de 2026');
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.header-context')?.textContent).toContain('Outubro de 2026');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.header-context')?.textContent,
+    ).toContain('Outubro de 2026');
   });
 });

@@ -1,25 +1,32 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { CreditCard } from '../../core/credit-cards/credit-card.models';
+import { CreditCardService } from '../../core/credit-cards/credit-card.service';
+import { Debt } from '../../core/debts/debt.models';
+import { DebtService } from '../../core/debts/debt.service';
+import { PageContextService } from '../../core/layout/page-context.service';
 import { MonthlyHistoryItem, MovementSummary } from '../../core/movements/movement.models';
 import { MovementService } from '../../core/movements/movement.service';
 import { Income, RecurringExpense } from '../../core/planning/planning.models';
 import { PlanningService } from '../../core/planning/planning.service';
 import { MonthlyComparisonChartComponent } from '../../shared/monthly-comparison-chart/monthly-comparison-chart.component';
-import { PrivateHeaderComponent } from '../../shared/private-header/private-header.component';
 import { PeriodNavigationComponent } from '../../shared/period-navigation/period-navigation.component';
 
 @Component({
   selector: 'app-home',
-  imports: [
-    RouterLink,
-    PrivateHeaderComponent,
-    PeriodNavigationComponent,
-    MonthlyComparisonChartComponent,
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, PeriodNavigationComponent, MonthlyComparisonChartComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })
@@ -27,6 +34,9 @@ export class HomeComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly movements = inject(MovementService);
   private readonly planningService = inject(PlanningService, { optional: true });
+  private readonly debtService = inject(DebtService, { optional: true });
+  private readonly creditCardService = inject(CreditCardService, { optional: true });
+  private readonly pageContext = inject(PageContextService, { optional: true });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly changeDetector = inject(ChangeDetectorRef);
@@ -44,9 +54,10 @@ export class HomeComponent implements OnInit {
   historyErrorMessage = '';
   incomes: Income[] = [];
   recurringExpenses: RecurringExpense[] = [];
+  debts: Debt[] = [];
+  creditCards: CreditCard[] = [];
   isLoading = true;
   errorMessage = '';
-  sessionError = '';
 
   ngOnInit(): void {
     const month = this.route.snapshot.queryParamMap.get('mes');
@@ -55,6 +66,9 @@ export class HomeComponent implements OnInit {
       this.year = year;
       this.monthIndex = number - 1;
     }
+
+    this.pageContext?.set(this.monthHeading);
+
     this.authService
       .currentUser()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -67,7 +81,8 @@ export class HomeComponent implements OnInit {
           if (error.status === 401) void this.router.navigate(['/login']);
         },
       });
-    this.loadPlanningOverview();
+
+    this.loadOverviewPanels();
     this.loadSummary();
     this.loadHistory();
   }
@@ -107,17 +122,87 @@ export class HomeComponent implements OnInit {
     return Math.round((this.plannedExpensesCents / this.plannedIncomesCents) * 100);
   }
 
-  loadPlanningOverview(): void {
+  get plannedCommitmentBarPercent(): number {
+    return Math.min(100, Math.max(0, this.plannedCommitmentPercent));
+  }
+
+  get activeDebts(): Debt[] {
+    return this.debts.filter((debt) => debt.status !== 'QUITADA');
+  }
+
+  get activeDebtsCount(): number {
+    return this.activeDebts.length;
+  }
+
+  get overdueDebtsCount(): number {
+    return this.debts.filter((debt) => debt.status === 'ATRASADA').length;
+  }
+
+  get activeDebtsTotal(): number {
+    const cents = this.activeDebts.reduce(
+      (sum, debt) => sum + Math.round(debt.valorTotal * 100),
+      0,
+    );
+    return cents / 100;
+  }
+
+  get debtsProgressPercent(): number {
+    let totalInstallments = 0;
+    let paidInstallments = 0;
+    for (const debt of this.debts) {
+      if (debt.totalParcelas !== null && debt.totalParcelas > 0) {
+        totalInstallments += debt.totalParcelas;
+        paidInstallments += Math.min(debt.totalParcelas, Math.max(0, debt.parcelasPagas));
+      }
+    }
+    if (totalInstallments === 0) return 0;
+    return Math.round((paidInstallments / totalInstallments) * 100);
+  }
+
+  get cardsCount(): number {
+    return this.creditCards.length;
+  }
+
+  get totalCardsLimit(): number {
+    const cents = this.creditCards.reduce((sum, card) => sum + Math.round(card.limite * 100), 0);
+    return cents / 100;
+  }
+
+  get nextCardDue(): CreditCard | null {
+    if (this.creditCards.length === 0) return null;
+    const now = new Date();
+    return [...this.creditCards].sort(
+      (a, b) =>
+        this.daysUntilDay(a.diaVencimento, now) - this.daysUntilDay(b.diaVencimento, now) ||
+        a.nomeCartao.localeCompare(b.nomeCartao, 'pt-BR'),
+    )[0];
+  }
+
+  expenseRatioPercent(data: MovementSummary): number | null {
+    const entradasCents = Math.round(data.entradas * 100);
+    if (entradasCents <= 0) return null;
+    const saidasCents = Math.round(data.saidas * 100);
+    return Math.round((saidasCents / entradasCents) * 100);
+  }
+
+  loadOverviewPanels(): void {
     const incomes$ = this.planningService?.listIncomes?.() ?? of<Income[]>([]);
     const expenses$ = this.planningService?.listRecurringExpenses?.() ?? of<RecurringExpense[]>([]);
+    const debts$ = this.debtService?.listDebts?.() ?? of<Debt[]>([]);
+    const cards$ = this.creditCardService?.listCreditCards?.() ?? of<CreditCard[]>([]);
+
     forkJoin({
       incomes: incomes$.pipe(catchError(() => of<Income[]>([]))),
       recurringExpenses: expenses$.pipe(catchError(() => of<RecurringExpense[]>([]))),
+      debts: debts$.pipe(catchError(() => of<Debt[]>([]))),
+      creditCards: cards$.pipe(catchError(() => of<CreditCard[]>([]))),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ incomes, recurringExpenses }) => {
+      .subscribe(({ incomes, recurringExpenses, debts, creditCards }) => {
         this.incomes = incomes;
         this.recurringExpenses = recurringExpenses;
+        this.debts = debts;
+        this.creditCards = creditCards;
         this.changeDetector.markForCheck();
       });
   }
@@ -240,6 +325,7 @@ export class HomeComponent implements OnInit {
     const next = new Date(this.year, this.monthIndex + offset, 1);
     this.year = next.getFullYear();
     this.monthIndex = next.getMonth();
+    this.pageContext?.set(this.monthHeading);
     this.loadSummary();
     this.loadHistory();
   }
@@ -248,20 +334,22 @@ export class HomeComponent implements OnInit {
     const today = new Date();
     this.year = today.getFullYear();
     this.monthIndex = today.getMonth();
+    this.pageContext?.set(this.monthHeading);
     this.loadSummary();
     this.loadHistory();
   }
 
-  logout(): void {
-    this.authService
-      .logout()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => void this.router.navigate(['/login']),
-        error: () => {
-          this.sessionError = 'Não conseguimos encerrar sua sessão. Tente novamente.';
-          this.changeDetector.markForCheck();
-        },
-      });
+  private daysUntilDay(dayOfMonth: number, referenceDate: Date): number {
+    const year = referenceDate.getFullYear();
+    const month = referenceDate.getMonth();
+    const todayStart = new Date(year, month, referenceDate.getDate()).getTime();
+    const daysInThisMonth = new Date(year, month + 1, 0).getDate();
+    const currentDue = new Date(year, month, Math.min(dayOfMonth, daysInThisMonth)).getTime();
+    if (currentDue >= todayStart) {
+      return Math.round((currentDue - todayStart) / 86_400_000);
+    }
+    const nextMonthDays = new Date(year, month + 2, 0).getDate();
+    const nextDue = new Date(year, month + 1, Math.min(dayOfMonth, nextMonthDays)).getTime();
+    return Math.round((nextDue - todayStart) / 86_400_000);
   }
 }

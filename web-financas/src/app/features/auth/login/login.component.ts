@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -12,12 +19,15 @@ import { AuthShellComponent } from '../../../shared/auth-shell/auth-shell.compon
   imports: [RouterLink, ReactiveFormsModule, AuthShellComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginComponent {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly form = this.formBuilder.group({
     email: ['', [Validators.required, Validators.email]],
@@ -41,6 +51,7 @@ export class LoginComponent {
     this.errorMessage = '';
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.changeDetector.markForCheck();
       return;
     }
 
@@ -48,16 +59,23 @@ export class LoginComponent {
     this.isSubmitting = true;
     this.authService
       .login({ email: email.trim(), senha }, lembrar)
-      .pipe(finalize(() => (this.isSubmitting = false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.isSubmitting = false;
+          this.changeDetector.markForCheck();
+        }),
+      )
       .subscribe({
         next: () => void this.router.navigate(['/inicio']),
         error: (error: HttpErrorResponse) => {
           if (error.status === 0) {
             this.errorMessage = 'Não conseguimos conectar à API. Confira se ela está em execução.';
-            return;
+          } else {
+            const apiError = error.error as ApiError | undefined;
+            this.errorMessage = apiError?.mensagem ?? 'Não foi possível entrar. Tente novamente.';
           }
-          const apiError = error.error as ApiError | undefined;
-          this.errorMessage = apiError?.mensagem ?? 'Não foi possível entrar. Tente novamente.';
+          this.changeDetector.markForCheck();
         },
       });
   }

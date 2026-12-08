@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -30,11 +37,14 @@ const meaningfulName: ValidatorFn = (control: AbstractControl): ValidationErrors
   imports: [RouterLink, ReactiveFormsModule, AuthShellComponent],
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegisterComponent {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly form = this.formBuilder.group(
     {
@@ -59,6 +69,7 @@ export class RegisterComponent {
     this.errorMessage = '';
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.changeDetector.markForCheck();
       return;
     }
 
@@ -66,18 +77,27 @@ export class RegisterComponent {
     this.isSubmitting = true;
     this.authService
       .register({ nome: nome.trim(), email: email.trim(), senha })
-      .pipe(finalize(() => (this.isSubmitting = false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.isSubmitting = false;
+          this.changeDetector.markForCheck();
+        }),
+      )
       .subscribe({
         next: () => void this.router.navigate(['/login'], { queryParams: { cadastro: 'sucesso' } }),
         error: (error: HttpErrorResponse) => {
           if (error.status === 0) {
             this.errorMessage = 'Não conseguimos conectar à API. Confira se ela está em execução.';
-            return;
+          } else {
+            const apiError = error.error as ApiError | undefined;
+            const firstFieldError = apiError?.campos
+              ? Object.values(apiError.campos)[0]
+              : undefined;
+            this.errorMessage =
+              firstFieldError ?? apiError?.mensagem ?? 'Não foi possível criar a conta.';
           }
-          const apiError = error.error as ApiError | undefined;
-          const firstFieldError = apiError?.campos ? Object.values(apiError.campos)[0] : undefined;
-          this.errorMessage =
-            firstFieldError ?? apiError?.mensagem ?? 'Não foi possível criar a conta.';
+          this.changeDetector.markForCheck();
         },
       });
   }

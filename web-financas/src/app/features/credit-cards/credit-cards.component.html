@@ -1,22 +1,17 @@
-<main class="credit-cards-page">
+<div class="credit-cards-page">
   <div class="page-width">
-    <app-private-header context="Cartões de crédito" (logoutRequested)="logout()" />
-
     @if (sessionError) {
       <p class="page-alert" role="alert">{{ sessionError }}</p>
     }
 
-    <nav class="breadcrumbs" aria-label="Você está aqui">
-      <a routerLink="/inicio">Resumo</a>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page">Cartões de crédito</span>
-    </nav>
-
     <section class="page-intro" aria-labelledby="credit-cards-title">
       <div class="intro-copy">
-        <p class="welcome-label">CARTEIRA DE CRÉDITO · ONDA 2</p>
-        <h1 id="credit-cards-title">Cartões de crédito</h1>
-        <p class="intro-lead">Organize seus limites disponíveis, acompanhe datas de fechamento e vencimento e identifique o melhor dia para comprar.</p>
+        <p class="welcome-label">CARTEIRA DE CRÉDITO</p>
+        <h1 id="credit-cards-title">Cartões de crédito<span class="title-accent">.</span></h1>
+        <p class="intro-lead">
+          Organize seus limites disponíveis, acompanhe datas de fechamento e vencimento e
+          identifique o melhor dia para comprar.
+        </p>
       </div>
       <div class="intro-actions">
         <button class="primary-action" type="button" (click)="openCardEditor()">
@@ -30,80 +25,183 @@
     }
 
     @if (isLoading) {
-      <section class="state-card loading-state" role="status">
-        <span class="loading-mark" aria-hidden="true"></span>
-        <p>Carregando seus cartões de crédito...</p>
+      <section class="skeleton-shell loading-state" role="status">
+        <p class="skeleton-status">Carregando seus cartões de crédito...</p>
+        <div class="skeleton-kpi-grid" aria-hidden="true">
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+        </div>
+        <div class="skeleton-two-col" aria-hidden="true">
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--sm"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-bar"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--sm"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-bar"></span>
+          </div>
+        </div>
       </section>
     } @else if (loadError) {
       <section class="state-card error-state" role="alert">
         <span class="state-symbol" aria-hidden="true">!</span>
         <h2>Não foi possível carregar seus cartões</h2>
         <p>{{ loadError }}</p>
-        <button type="button" class="text-action" (click)="loadCreditCards()">Tentar novamente <span aria-hidden="true">↗</span></button>
+        <button type="button" class="text-action" (click)="loadCreditCards()">
+          Tentar novamente <span aria-hidden="true">↗</span>
+        </button>
       </section>
     } @else {
-      <section class="cards-summary" aria-label="Resumo de cartões de crédito">
+      <dl class="cards-summary" aria-label="Resumo de cartões de crédito">
         <div class="kpi-card kpi-card--limit">
-          <dt><span class="summary-dot limit" aria-hidden="true"></span> Limite total consolidado</dt>
+          <dt>
+            <span class="summary-dot limit" aria-hidden="true"></span> Limite total consolidado
+          </dt>
           <dd class="kpi-value limit">{{ formatMoney(totalLimitAmount) }}</dd>
-          <p class="kpi-hint">
+          <dd class="kpi-hint">
             @if (cardsCount > 0) {
               Soma dos limites cadastrados em toda a carteira
             } @else {
               Cadastre seus cartões para consolidar seus limites
             }
-          </p>
+          </dd>
         </div>
 
         <div class="kpi-card kpi-card--count">
           <dt><span class="summary-dot count" aria-hidden="true"></span> Cartões cadastrados</dt>
-          <dd class="kpi-value">{{ cardsCount }} {{ cardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados' }}</dd>
-          <p class="kpi-hint">
+          <dd class="kpi-value">
+            {{ cardsCount }} {{ cardsCount === 1 ? 'cartão cadastrado' : 'cartões cadastrados' }}
+          </dd>
+          <dd class="kpi-hint">
             @if (cardsCount > 0) {
               Limite médio de {{ formatMoney(averageLimitAmount) }} por cartão
             } @else {
               Nenhum cartão registrado até o momento
             }
-          </p>
+          </dd>
         </div>
 
         <div class="kpi-card kpi-card--due">
           <dt><span class="summary-dot due" aria-hidden="true"></span> Próximo vencimento</dt>
           <dd class="kpi-value kpi-value--compact">{{ nextDueLabel }}</dd>
-          <p class="kpi-hint">{{ nextDueHint }}</p>
+          <dd class="kpi-hint">{{ nextDueHint }}</dd>
         </div>
-      </section>
+      </dl>
 
       <section class="cards-panel" aria-labelledby="cards-list-title">
         <header class="panel-header">
           <div>
             <h2 id="cards-list-title">Meus cartões</h2>
-            <p>{{ cardsCount }} {{ cardsCount === 1 ? 'cartão na carteira' : 'cartões na carteira' }}</p>
+            <p>
+              {{ cardsCount }} {{ cardsCount === 1 ? 'cartão na carteira' : 'cartões na carteira' }}
+            </p>
           </div>
-          <button type="button" class="panel-action" (click)="openCardEditor()">+ Adicionar cartão</button>
+          <button type="button" class="panel-action" (click)="openCardEditor()">
+            + Adicionar cartão
+          </button>
         </header>
 
         @if (creditCards.length === 0) {
           <div class="empty-panel">
             <h3>Nenhum cartão de crédito cadastrado</h3>
-            <p>Adicione seus cartões com limite, dia de fechamento e vencimento para acompanhar seu ciclo mensal.</p>
-            <button type="button" class="text-action" (click)="openCardEditor()">Cadastrar primeiro cartão</button>
+            <p>
+              Adicione seus cartões com limite, dia de fechamento e vencimento para acompanhar seu
+              ciclo mensal.
+            </p>
+            <button type="button" class="text-action" (click)="openCardEditor()">
+              Cadastrar primeiro cartão
+            </button>
           </div>
         } @else {
           <ul class="card-list" aria-label="Lista de cartões de crédito">
-            @for (card of creditCards; track card.id) {
+            @for (card of creditCards; track card.id; let index = $index) {
               <li class="card-row">
-                <div class="card-main">
-                  <div class="card-title-row">
-                    <h3>{{ card.nomeCartao }}</h3>
+                <div class="wallet-face" [class]="cardToneClass(index)">
+                  <div class="wallet-face-top">
+                    <svg class="card-chip" viewBox="0 0 36 26" fill="none" aria-hidden="true">
+                      <rect
+                        x="1"
+                        y="1"
+                        width="34"
+                        height="24"
+                        rx="4"
+                        stroke="currentColor"
+                        stroke-opacity="0.5"
+                      />
+                      <path
+                        d="M1 9h11M1 17h11M24 9h11M24 17h11M12 1v24M24 1v24"
+                        stroke="currentColor"
+                        stroke-opacity="0.35"
+                      />
+                    </svg>
+                    @if (isBestPurchaseWindow(card)) {
+                      <span class="wallet-pill wallet-pill--best">Melhor janela</span>
+                    } @else if (isDueSoon(card)) {
+                      <span class="wallet-pill wallet-pill--due">{{
+                        dueCountdownLabel(card)
+                      }}</span>
+                    } @else {
+                      <span class="wallet-pill">{{ dueCountdownLabel(card) }}</span>
+                    }
                   </div>
 
-                  <strong class="card-limit">{{ formatMoney(card.limite) }}</strong>
+                  <h3>{{ card.nomeCartao }}</h3>
+
+                  <div class="wallet-limit-block">
+                    <span class="wallet-limit-label">Limite configurado</span>
+                    <strong class="card-limit">{{ formatMoney(card.limite) }}</strong>
+                  </div>
+                </div>
+
+                <div class="wallet-body">
+                  <div class="cycle-ruler" aria-hidden="true">
+                    <div class="ruler-labels">
+                      <span>Dia 1</span>
+                      <span>Ciclo mensal</span>
+                      <span>Dia 31</span>
+                    </div>
+                    <div class="ruler-track">
+                      <span
+                        class="ruler-marker ruler-marker--today"
+                        [style.left.%]="currentDayPercent()"
+                        title="Hoje"
+                      ></span>
+                      <span
+                        class="ruler-marker ruler-marker--close"
+                        [style.left.%]="dayPercent(card.diaFechamento)"
+                        title="Fechamento"
+                      ></span>
+                      <span
+                        class="ruler-marker ruler-marker--due"
+                        [style.left.%]="dayPercent(card.diaVencimento)"
+                        title="Vencimento"
+                      ></span>
+                    </div>
+                  </div>
 
                   <div class="card-cycle">
                     <span class="cycle-badge">Fecha dia {{ card.diaFechamento }}</span>
-                    <span class="cycle-badge cycle-badge--best">Melhor dia: {{ bestPurchaseDay(card) }}</span>
-                    <span class="cycle-badge cycle-badge--due">Vence dia {{ card.diaVencimento }}</span>
+                    <span class="cycle-badge cycle-badge--best"
+                      >Melhor dia: {{ bestPurchaseDay(card) }}</span
+                    >
+                    <span class="cycle-badge cycle-badge--due"
+                      >Vence dia {{ card.diaVencimento }}</span
+                    >
                   </div>
                 </div>
 
@@ -111,14 +209,16 @@
                   <button
                     type="button"
                     [attr.aria-label]="'Editar ' + card.nomeCartao"
-                    (click)="openCardEditor(card)">
+                    (click)="openCardEditor(card)"
+                  >
                     Editar
                   </button>
                   <button
                     type="button"
                     class="delete-action"
                     [attr.aria-label]="'Excluir ' + card.nomeCartao"
-                    (click)="requestDeleteCard(card)">
+                    (click)="requestDeleteCard(card)"
+                  >
                     Excluir
                   </button>
                 </div>
@@ -130,19 +230,26 @@
     }
 
     <p class="page-footnote">
-      <span>À TONA / CARTÕES DE CRÉDITO</span> O gerenciamento de limites e ciclos organiza suas datas e não altera automaticamente o saldo realizado do livro-caixa.
+      <span>À TONA / CARTÕES DE CRÉDITO</span> O gerenciamento de limites e ciclos organiza suas
+      datas e não altera automaticamente o saldo realizado do livro-caixa.
     </p>
   </div>
 
   <app-modal
     [(open)]="cardEditorOpen"
+    variant="drawer"
     [title]="editingCard ? 'Editar cartão de crédito' : 'Novo cartão de crédito'"
-    [description]="editingCard ? 'Atualize o nome, o limite ou as datas do ciclo deste cartão.' : 'Cadastre um cartão com seu limite e dias de fechamento e vencimento.'"
+    [description]="
+      editingCard
+        ? 'Atualize o nome, o limite ou as datas do ciclo deste cartão.'
+        : 'Cadastre um cartão com seu limite e dias de fechamento e vencimento.'
+    "
     [confirmLabel]="editingCard ? 'Salvar alterações' : 'Salvar cartão'"
     busyLabel="Salvando..."
     [busy]="isSavingCard"
     submitForm="card-form"
-    (closed)="cardSaveError = ''">
+    (closed)="cardSaveError = ''"
+  >
     <form #cardFormElement id="card-form" [formGroup]="cardForm" (ngSubmit)="saveCard()" novalidate>
       <fieldset class="editor-fields" [disabled]="isSavingCard">
         <div class="form-grid">
@@ -157,9 +264,12 @@
               placeholder="Ex.: Cartão Nubank"
               autocomplete="off"
               [attr.aria-invalid]="cardFieldInvalid('nomeCartao')"
-              [attr.aria-describedby]="cardFieldInvalid('nomeCartao') ? 'card-name-error' : null" />
+              [attr.aria-describedby]="cardFieldInvalid('nomeCartao') ? 'card-name-error' : null"
+            />
             @if (cardFieldInvalid('nomeCartao')) {
-              <p class="field-error" id="card-name-error">Informe o nome do cartão (máx. 50 caracteres).</p>
+              <p class="field-error" id="card-name-error">
+                Informe o nome do cartão (máx. 50 caracteres).
+              </p>
             }
           </div>
 
@@ -177,12 +287,19 @@
                 autocomplete="off"
                 (blur)="formatCardLimitField()"
                 [attr.aria-invalid]="cardFieldInvalid('limite')"
-                [attr.aria-describedby]="cardFieldInvalid('limite') ? 'card-limit-error' : 'card-limit-hint'" />
+                [attr.aria-describedby]="
+                  cardFieldInvalid('limite') ? 'card-limit-error' : 'card-limit-hint'
+                "
+              />
             </div>
             @if (cardFieldInvalid('limite')) {
-              <p class="field-error" id="card-limit-error">Informe um limite válido a partir de 0,00.</p>
+              <p class="field-error" id="card-limit-error">
+                Informe um limite válido a partir de 0,00.
+              </p>
             } @else {
-              <p class="field-hint" id="card-limit-hint">Use vírgula para os centavos. Limite 0,00 também é permitido.</p>
+              <p class="field-hint" id="card-limit-hint">
+                Use vírgula para os centavos. Limite 0,00 também é permitido.
+              </p>
             }
           </div>
 
@@ -196,7 +313,10 @@
               max="31"
               placeholder="Ex.: 8"
               [attr.aria-invalid]="cardFieldInvalid('diaFechamento')"
-              [attr.aria-describedby]="cardFieldInvalid('diaFechamento') ? 'card-closing-error' : 'card-closing-hint'" />
+              [attr.aria-describedby]="
+                cardFieldInvalid('diaFechamento') ? 'card-closing-error' : 'card-closing-hint'
+              "
+            />
             @if (cardFieldInvalid('diaFechamento')) {
               <p class="field-error" id="card-closing-error">Escolha um dia entre 1 e 31.</p>
             } @else {
@@ -220,11 +340,16 @@
               max="31"
               placeholder="Ex.: 15"
               [attr.aria-invalid]="cardFieldInvalid('diaVencimento')"
-              [attr.aria-describedby]="cardFieldInvalid('diaVencimento') ? 'card-due-error' : 'card-due-hint'" />
+              [attr.aria-describedby]="
+                cardFieldInvalid('diaVencimento') ? 'card-due-error' : 'card-due-hint'
+              "
+            />
             @if (cardFieldInvalid('diaVencimento')) {
               <p class="field-error" id="card-due-error">Escolha um dia entre 1 e 31.</p>
             } @else {
-              <p class="field-hint" id="card-due-hint">Dia do mês para pagamento da fatura (1 a 31).</p>
+              <p class="field-hint" id="card-due-hint">
+                Dia do mês para pagamento da fatura (1 a 31).
+              </p>
             }
           </div>
         </div>
@@ -244,10 +369,14 @@
     tone="danger"
     busyLabel="Excluindo..."
     [busy]="isDeletingCard"
-    (confirmed)="deleteCard()">
+    (confirmed)="deleteCard()"
+  >
     @if (deletingCard; as card) {
       <div class="delete-preview">
-        <p>Fecha dia {{ card.diaFechamento }} · Melhor dia: {{ bestPurchaseDay(card) }} · Vence dia {{ card.diaVencimento }}</p>
+        <p>
+          Fecha dia {{ card.diaFechamento }} · Melhor dia: {{ bestPurchaseDay(card) }} · Vence dia
+          {{ card.diaVencimento }}
+        </p>
         <h3>{{ card.nomeCartao }}</h3>
         <strong>{{ formatMoney(card.limite) }}</strong>
       </div>
@@ -256,4 +385,4 @@
       <p class="save-error" role="alert">{{ cardDeleteError }}</p>
     }
   </app-modal>
-</main>
+</div>

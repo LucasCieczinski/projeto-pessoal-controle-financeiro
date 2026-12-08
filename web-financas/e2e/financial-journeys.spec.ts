@@ -1,0 +1,133 @@
+import { expect, test } from '@playwright/test';
+import { expectNoA11yViolations, expectNoHorizontalOverflow } from './fixtures/a11y';
+import { installApiMock } from './fixtures/api-mock';
+
+test.describe('Jornadas financeiras completas (CRUD, filtros, drawer e a11y)', () => {
+  test('Movimentações: busca, filtro de categoria, drawer por Escape e criação', async ({
+    page,
+  }) => {
+    await installApiMock(page);
+    await page.goto('/movimentacoes');
+
+    await expect(page.getByRole('heading', { level: 1, name: /Movimentações/i })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page, 'movimentacoes inicial');
+
+    await page.getByLabel('Buscar movimentações').fill('Aluguel');
+    await expect(page.getByText('Exibindo 1 de 3 registros no período')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Limpar filtros' }).click();
+    await expect(page.getByText('Exibindo 3 de 3 registros no período')).toBeVisible();
+
+    await page.getByLabel('Filtrar por categoria').selectOption('Alimentação');
+    await expect(page.getByText('Supermercado do mês')).toBeVisible();
+    await page.getByRole('button', { name: 'Limpar filtros' }).click();
+
+    await page.getByRole('button', { name: /Nova movimentação/i }).click();
+    const drawer = page.getByRole('dialog', { name: 'Nova movimentação' });
+    await expect(drawer).toBeVisible();
+    await expectNoA11yViolations(page, 'movimentacoes drawer aberto');
+
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+
+    await page.getByRole('button', { name: /Nova movimentação/i }).click();
+    await expect(drawer).toBeVisible();
+    await drawer.getByLabel('Descrição').fill('Padaria do bairro');
+    await drawer.getByLabel('Valor').fill('45,00');
+    await drawer.getByLabel('Categoria').fill('Alimentação');
+    await drawer.getByRole('button', { name: 'Salvar movimentação' }).click();
+
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Padaria do bairro' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('Planejamento fixo: switches acessíveis e drawer de nova fonte de renda', async ({
+    page,
+  }) => {
+    await installApiMock(page);
+    await page.goto('/planejamento');
+
+    await expect(page.getByRole('heading', { level: 1, name: /Planejamento fixo/i })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page, 'planejamento inicial');
+
+    const toggleAluguel = page.getByRole('switch', { name: 'Desativar Aluguel' });
+    await expect(toggleAluguel).toHaveAttribute('aria-checked', 'true');
+    await toggleAluguel.click();
+
+    await expect(page.getByRole('switch', { name: 'Ativar Aluguel' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+
+    await page.getByRole('button', { name: /Nova fonte de renda/i }).click();
+    const drawer = page.getByRole('dialog', { name: 'Nova fonte de renda' });
+    await expect(drawer).toBeVisible();
+    await expectNoA11yViolations(page, 'planejamento drawer aberto');
+
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  });
+
+  test('Dívidas: ARIA snapshot de filtros, pagamento de parcela e a11y', async ({ page }) => {
+    await installApiMock(page);
+    await page.goto('/dividas');
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Dívidas e parcelamentos/i }),
+    ).toBeVisible();
+
+    await expect(page.getByRole('group', { name: 'Filtrar dívidas por status' }))
+      .toMatchAriaSnapshot(`
+      - group "Filtrar dívidas por status":
+        - button /Todas/
+        - button "Abertas"
+        - button "Atrasadas"
+        - button "Quitadas"
+    `);
+
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page, 'dividas inicial');
+
+    await page.getByRole('button', { name: 'Abertas' }).click();
+    await expect(page.getByText('Financiamento Banco Itaú')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pagar parcela de Financiamento Banco Itaú' }).click();
+    await expect(page.getByText('4 de 12 parcelas pagas (33%)')).toBeVisible();
+  });
+
+  test('Cartões de crédito: carteira visual, drawer e cadastro com verificação a11y', async ({
+    page,
+  }) => {
+    await installApiMock(page);
+    await page.goto('/cartoes');
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Cartões de crédito/i }),
+    ).toBeVisible();
+    await expect(page.getByText('Fecha dia 8').first()).toBeVisible();
+    await expect(page.getByText('Melhor dia: 9').first()).toBeVisible();
+    await expect(page.getByText('Vence dia 15').first()).toBeVisible();
+
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page, 'cartoes inicial');
+
+    await page.getByRole('button', { name: /Novo cartão/i }).click();
+    const drawer = page.getByRole('dialog', { name: 'Novo cartão de crédito' });
+    await expect(drawer).toBeVisible();
+    await expectNoA11yViolations(page, 'cartoes drawer aberto');
+
+    await drawer.getByLabel('Nome do cartão').fill('Cartão XP');
+    await drawer.getByLabel('Limite do cartão').fill('8.000,00');
+    await drawer.getByLabel('Dia de fechamento').fill('12');
+    await drawer.getByLabel('Dia de vencimento').fill('20');
+    await drawer.getByRole('button', { name: 'Salvar cartão' }).click();
+
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Cartão XP' })).toBeVisible();
+    await expect(page.getByText('R$ 8.000,00')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
+});

@@ -30,6 +30,8 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource-variable/fraunces/index.css",
+              "node_modules/@fontsource-variable/plus-jakarta-sans/index.css",
               "src/styles.scss"
             ]
           },

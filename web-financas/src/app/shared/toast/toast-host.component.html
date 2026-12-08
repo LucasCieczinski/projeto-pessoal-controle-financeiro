@@ -1,6 +1,17 @@
-<div class="toast-host" role="status" aria-live="polite" aria-atomic="false">
+<div class="toast-host">
   @for (toast of notifications.toasts(); track toast.id) {
-    <div class="toast" [class.toast--warning]="toast.tone === 'warning'" [class.toast--error]="toast.tone === 'error'">
+    <div
+      class="toast"
+      [class.toast--warning]="toast.tone === 'warning'"
+      [class.toast--error]="toast.tone === 'error'"
+      [attr.role]="toast.tone === 'error' ? 'alert' : 'status'"
+      [attr.aria-live]="toast.tone === 'error' ? 'assertive' : 'polite'"
+      aria-atomic="true"
+      (mouseenter)="notifications.pause(toast.id)"
+      (mouseleave)="notifications.resume(toast.id)"
+      (focusin)="notifications.pause(toast.id)"
+      (focusout)="notifications.resume(toast.id)"
+    >
       <p>{{ toast.message }}</p>
       <button type="button" (click)="notifications.dismiss(toast.id)" aria-label="Fechar aviso">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>

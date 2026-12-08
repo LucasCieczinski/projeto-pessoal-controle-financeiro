@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { AuthService } from '../../core/auth/auth.service';
 import { Income, RecurringExpense } from '../../core/planning/planning.models';
 import { PlanningService } from '../../core/planning/planning.service';
 import { PlanningComponent } from './planning.component';
@@ -22,12 +21,18 @@ describe('PlanningComponent', () => {
 
   function stubDialogs(page: HTMLElement): void {
     page.querySelectorAll('dialog').forEach((dialog) => {
-      Object.defineProperty(dialog, 'showModal', { configurable: true, value: () => dialog.setAttribute('open', '') });
-      Object.defineProperty(dialog, 'close', { configurable: true, value: () => dialog.removeAttribute('open') });
+      Object.defineProperty(dialog, 'showModal', {
+        configurable: true,
+        value: () => dialog.setAttribute('open', ''),
+      });
+      Object.defineProperty(dialog, 'close', {
+        configurable: true,
+        value: () => dialog.removeAttribute('open'),
+      });
     });
   }
 
-  it('calcula o comprometimento fixo considerando apenas rendas e gastos ativos e ordena por dia de vencimento', async () => {
+  it('calcula o comprometimento fixo, renderiza donut ECharts, selos de vencimento e switches', async () => {
     await TestBed.configureTestingModule({
       imports: [PlanningComponent],
       providers: [
@@ -39,7 +44,6 @@ describe('PlanningComponent', () => {
             listRecurringExpenses: () => of(sampleExpenses),
           },
         },
-        { provide: AuthService, useValue: { logout: () => of(void 0) } },
       ],
     }).compileComponents();
 
@@ -53,12 +57,21 @@ describe('PlanningComponent', () => {
     expect(component.freeMargin).toBe(3000);
     expect(component.commitmentPercent).toBe(40);
     expect(page.textContent).toContain('40% da renda ativa comprometida');
+    expect(page.querySelector('app-planning-commitment-chart')).toBeTruthy();
 
     const sortedDescriptions = component.sortedRecurringExpenses.map((item) => item.descricao);
     expect(sortedDescriptions).toEqual(['Aluguel', 'Streaming pausado', 'Internet Fibra']);
+
+    const firstDueDay = page.querySelector('.due-calendar strong')?.textContent?.trim();
+    expect(firstDueDay).toBe('05');
+
+    const switches = Array.from(page.querySelectorAll<HTMLButtonElement>('[role="switch"]'));
+    expect(switches).toHaveLength(5);
+    expect(switches[0].getAttribute('aria-checked')).toBe('true');
+    expect(switches[1].getAttribute('aria-checked')).toBe('false');
   });
 
-  it('valida, cria e edita fonte de renda com precisão em centavos', async () => {
+  it('valida, cria e edita fonte de renda com precisão em centavos via drawer', async () => {
     const createIncome = vi.fn((req) => of({ id: 'inc-new', ...req }));
     const updateIncome = vi.fn((id, req) => of({ id, ...req }));
     const listIncomes = vi.fn(() => of(sampleIncomes));
@@ -72,7 +85,6 @@ describe('PlanningComponent', () => {
           provide: PlanningService,
           useValue: { listIncomes, listRecurringExpenses, createIncome, updateIncome },
         },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
 
@@ -80,6 +92,7 @@ describe('PlanningComponent', () => {
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
     stubDialogs(page);
+    expect(page.querySelectorAll('dialog.modal--drawer')).toHaveLength(2);
 
     fixture.componentInstance.openIncomeEditor();
     fixture.detectChanges();
@@ -116,7 +129,7 @@ describe('PlanningComponent', () => {
     });
   });
 
-  it('valida dia de vencimento (1..31), cria, alterna status e exclui gasto recorrente', async () => {
+  it('valida dia de vencimento (1..31), cria, alterna status via switch e exclui gasto recorrente', async () => {
     const createRecurringExpense = vi.fn((req) => of({ id: 'exp-new', ...req }));
     const updateRecurringExpense = vi.fn((id, req) => of({ id, ...req }));
     const deleteRecurringExpense = vi.fn(() => of(void 0));
@@ -135,7 +148,6 @@ describe('PlanningComponent', () => {
             deleteRecurringExpense,
           },
         },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
 
@@ -165,7 +177,9 @@ describe('PlanningComponent', () => {
       ativo: true,
     });
 
-    fixture.componentInstance.toggleExpenseActive(sampleExpenses[0]);
+    page
+      .querySelector<HTMLButtonElement>('[role="switch"][aria-label="Desativar Internet Fibra"]')!
+      .click();
     await fixture.whenStable();
     expect(updateRecurringExpense).toHaveBeenCalledWith('exp-1', {
       descricao: 'Internet Fibra',
@@ -200,7 +214,6 @@ describe('PlanningComponent', () => {
             listRecurringExpenses: () => of([]),
           },
         },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
 
@@ -215,7 +228,7 @@ describe('PlanningComponent', () => {
     expect(page.textContent).toContain('Nenhuma fonte de renda prevista');
   });
 
-  it('permite alternar status e excluir fonte de renda com confirmação', async () => {
+  it('permite alternar status via switch e excluir fonte de renda com confirmação', async () => {
     const deleteResponse = new Subject<void>();
     const updateIncome = vi.fn((id, req) => of({ id, ...req }));
     const deleteIncome = vi.fn(() => deleteResponse);
@@ -233,7 +246,6 @@ describe('PlanningComponent', () => {
             deleteIncome,
           },
         },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
 
@@ -242,7 +254,9 @@ describe('PlanningComponent', () => {
     const page = fixture.nativeElement as HTMLElement;
     stubDialogs(page);
 
-    fixture.componentInstance.toggleIncomeActive(sampleIncomes[0]);
+    page
+      .querySelector<HTMLButtonElement>('[role="switch"][aria-label="Desativar Salário CLT"]')!
+      .click();
     await fixture.whenStable();
     expect(updateIncome).toHaveBeenCalledWith('inc-1', {
       fonte: 'Salário CLT',

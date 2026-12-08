@@ -1,31 +1,44 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
+import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiError } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { CreditCard } from '../../core/credit-cards/credit-card.models';
 import { CreditCardService } from '../../core/credit-cards/credit-card.service';
+import { PageContextService } from '../../core/layout/page-context.service';
+import {
+  formatAmountInput,
+  formatMoney,
+  parseNonNegativeAmount,
+  toCents,
+} from '../../core/utils/money';
 import { ModalComponent } from '../../shared/modal/modal.component';
-import { PrivateHeaderComponent } from '../../shared/private-header/private-header.component';
 
-export function parseNonNegativeAmount(value: string): number | null {
-  const input = value.trim().replace(/\s/g, '');
-  const isGrouped = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(input);
-  const isSimple = /^\d+(?:[,.]\d{1,2})?$/.test(input);
-  if (!isGrouped && !isSimple) {
-    return null;
-  }
+export { parseNonNegativeAmount } from '../../core/utils/money';
 
-  const normalized = isGrouped ? input.replace(/\./g, '').replace(',', '.') : input.replace(',', '.');
-  const [integer, decimal = ''] = normalized.split('.');
-  const cents = Number(integer) * 100 + Number(decimal.padEnd(2, '0'));
-  return Number.isSafeInteger(cents) && cents >= 0 && cents <= 999_999_999_999 ? cents / 100 : null;
-}
-
-const nonNegativeAmountValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
+const nonNegativeAmountValidator: ValidatorFn = (
+  control: AbstractControl,
+): ValidationErrors | null =>
   parseNonNegativeAmount(String(control.value ?? '')) === null ? { amount: true } : null;
 
 const monthDayValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
@@ -37,9 +50,10 @@ const monthDayValidator: ValidatorFn = (control: AbstractControl): ValidationErr
 
 @Component({
   selector: 'app-credit-cards',
-  imports: [ReactiveFormsModule, RouterLink, PrivateHeaderComponent, ModalComponent],
+  imports: [ReactiveFormsModule, ModalComponent],
   templateUrl: './credit-cards.component.html',
   styleUrl: './credit-cards.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreditCardsComponent implements OnInit {
   readonly cardEditorOpen = signal(false);
@@ -56,13 +70,24 @@ export class CreditCardsComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pageContext = inject(PageContextService, { optional: true });
   private loadSequence = 0;
 
   readonly cardForm = this.formBuilder.group({
-    nomeCartao: this.formBuilder.control('', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)]),
+    nomeCartao: this.formBuilder.control('', [
+      Validators.required,
+      Validators.pattern(/\S/),
+      Validators.maxLength(50),
+    ]),
     limite: this.formBuilder.control('', [Validators.required, nonNegativeAmountValidator]),
-    diaFechamento: this.formBuilder.control<string | number | null>('', [Validators.required, monthDayValidator]),
-    diaVencimento: this.formBuilder.control<string | number | null>('', [Validators.required, monthDayValidator]),
+    diaFechamento: this.formBuilder.control<string | number | null>('', [
+      Validators.required,
+      monthDayValidator,
+    ]),
+    diaVencimento: this.formBuilder.control<string | number | null>('', [
+      Validators.required,
+      monthDayValidator,
+    ]),
   });
 
   creditCards: CreditCard[] = [];
@@ -80,11 +105,12 @@ export class CreditCardsComponent implements OnInit {
   successMessage = '';
 
   ngOnInit(): void {
+    this.pageContext?.set('Cartões de crédito');
     this.loadCreditCards();
   }
 
   get totalLimitCents(): number {
-    return this.creditCards.reduce((cents, card) => cents + Math.round(card.limite * 100), 0);
+    return this.creditCards.reduce((cents, card) => cents + toCents(card.limite), 0);
   }
 
   get totalLimitAmount(): number {
@@ -163,16 +189,52 @@ export class CreditCardsComponent implements OnInit {
     return Math.max(0, daysInCurrentMonth - currentDay) + day;
   }
 
+  isBestPurchaseWindow(card: CreditCard, referenceDate = new Date()): boolean {
+    const bestDay = this.bestPurchaseDay(card);
+    const currentDay = referenceDate.getDate();
+    if (currentDay >= bestDay) {
+      return currentDay - bestDay <= 3;
+    }
+    const daysInPrevMonth = new Date(
+      referenceDate.getFullYear(),
+      referenceDate.getMonth(),
+      0,
+    ).getDate();
+    return Math.max(0, daysInPrevMonth - bestDay) + currentDay <= 3;
+  }
+
+  isDueSoon(card: CreditCard, referenceDate = new Date()): boolean {
+    return this.daysUntilDay(card.diaVencimento, referenceDate) <= 5;
+  }
+
+  dueCountdownLabel(card: CreditCard, referenceDate = new Date()): string {
+    const days = this.daysUntilDay(card.diaVencimento, referenceDate);
+    if (days === 0) return 'Vence hoje';
+    if (days === 1) return 'Vence amanhã';
+    return `Vence em ${days} dias`;
+  }
+
+  dayPercent(day: number): number {
+    return Math.min(100, Math.max(0, Math.round(((day - 1) / 30) * 100)));
+  }
+
+  currentDayPercent(referenceDate = new Date()): number {
+    return this.dayPercent(referenceDate.getDate());
+  }
+
+  cardToneClass(index: number): string {
+    const tones = ['wallet-face--slate', 'wallet-face--terracotta', 'wallet-face--forest'];
+    return tones[index % tones.length];
+  }
+
   formatMoney(value: number): string {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    return formatMoney(value);
   }
 
   formatCardLimitField(): void {
     const amount = parseNonNegativeAmount(String(this.cardForm.controls.limite.value ?? ''));
     if (amount === null) return;
-    this.cardForm.controls.limite.setValue(
-      new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount),
-    );
+    this.cardForm.controls.limite.setValue(formatAmountInput(amount));
   }
 
   cardFieldInvalid(name: 'nomeCartao' | 'limite' | 'diaFechamento' | 'diaVencimento'): boolean {
@@ -291,9 +353,9 @@ export class CreditCardsComponent implements OnInit {
           this.cardSaveError =
             error.status === 0
               ? 'Não foi possível confirmar o registro. Confira sua conexão e tente novamente.'
-              : Object.values(apiError?.campos ?? {})[0] ??
+              : (Object.values(apiError?.campos ?? {})[0] ??
                 apiError?.mensagem ??
-                'Não foi possível salvar o cartão de crédito. Tente novamente.';
+                'Não foi possível salvar o cartão de crédito. Tente novamente.');
         },
       });
   }
@@ -332,18 +394,22 @@ export class CreditCardsComponent implements OnInit {
           this.cardDeleteError =
             error.status === 0
               ? 'Não foi possível confirmar a exclusão. Confira sua conexão e tente novamente.'
-              : (error.error as ApiError)?.mensagem ?? 'Não foi possível excluir o cartão de crédito. Tente novamente.';
+              : ((error.error as ApiError)?.mensagem ??
+                'Não foi possível excluir o cartão de crédito. Tente novamente.');
         },
       });
   }
 
   logout(): void {
-    this.authService.logout().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => void this.router.navigate(['/login']),
-      error: () => {
-        this.sessionError = 'Não conseguimos encerrar sua sessão. Tente novamente.';
-        this.changeDetector.markForCheck();
-      },
-    });
+    this.authService
+      .logout()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => void this.router.navigate(['/login']),
+        error: () => {
+          this.sessionError = 'Não conseguimos encerrar sua sessão. Tente novamente.';
+          this.changeDetector.markForCheck();
+        },
+      });
   }
 }

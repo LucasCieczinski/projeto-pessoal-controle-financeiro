@@ -38,8 +38,14 @@ describe('DebtsComponent', () => {
 
   function stubDialogs(page: HTMLElement): void {
     page.querySelectorAll('dialog').forEach((dialog) => {
-      Object.defineProperty(dialog, 'showModal', { configurable: true, value: () => dialog.setAttribute('open', '') });
-      Object.defineProperty(dialog, 'close', { configurable: true, value: () => dialog.removeAttribute('open') });
+      Object.defineProperty(dialog, 'showModal', {
+        configurable: true,
+        value: () => dialog.setAttribute('open', ''),
+      });
+      Object.defineProperty(dialog, 'close', {
+        configurable: true,
+        value: () => dialog.removeAttribute('open'),
+      });
     });
   }
 
@@ -247,7 +253,9 @@ describe('DebtsComponent', () => {
     stubDialogs(page);
 
     // Erro 0 na carga inicial
-    expect(page.textContent).toContain('Não conseguimos carregar suas dívidas. Confira sua conexão e tente novamente.');
+    expect(page.textContent).toContain(
+      'Não conseguimos carregar suas dívidas. Confira sua conexão e tente novamente.',
+    );
 
     // Tenta novamente e carrega com sucesso
     fixture.componentInstance.loadDebts();
@@ -351,5 +359,35 @@ describe('DebtsComponent', () => {
       parcelasPagas: 0,
       status: 'ABERTA',
     });
+  });
+
+  it('calcula projeção em centavos, renderiza dl semântico e usa editor em drawer', async () => {
+    const listDebts = vi.fn(() => of(sampleDebts));
+
+    await TestBed.configureTestingModule({
+      imports: [DebtsComponent],
+      providers: [
+        provideRouter([]),
+        { provide: DebtService, useValue: { listDebts } },
+        { provide: AuthService, useValue: {} },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(DebtsComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(component.remainingInstallments(sampleDebts[0])).toBe(9);
+    expect(component.estimatedInstallmentAmount(sampleDebts[0])).toBe(400);
+    expect(component.estimatedRemainingAmount(sampleDebts[0])).toBe(3600);
+    expect(component.estimatedRemainingAmount(sampleDebts[2])).toBe(0);
+    expect(component.estimatedInstallmentAmount(sampleDebts[2])).toBeNull();
+
+    expect(page.querySelector('dl.liabilities-summary')).toBeTruthy();
+    expect(page.querySelector('.modal--drawer')).toBeTruthy();
+    expect(page.textContent).toContain('Restante estimado:');
+    expect(page.textContent).toContain('/ parcela');
   });
 });

@@ -4,6 +4,10 @@ import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
+import { CreditCard } from '../../core/credit-cards/credit-card.models';
+import { CreditCardService } from '../../core/credit-cards/credit-card.service';
+import { Debt } from '../../core/debts/debt.models';
+import { DebtService } from '../../core/debts/debt.service';
 import { MovementHistoryResponse, MovementSummary } from '../../core/movements/movement.models';
 import { MovementService } from '../../core/movements/movement.service';
 import { Income, RecurringExpense } from '../../core/planning/planning.models';
@@ -34,6 +38,8 @@ async function setup(
   recurringExpenses: RecurringExpense[] = [],
   history: (month: string, months?: number) => ReturnType<MovementService['history']> = () =>
     of(emptyHistory),
+  debts: Debt[] = [],
+  creditCards: CreditCard[] = [],
 ) {
   await TestBed.configureTestingModule({
     imports: [HomeComponent],
@@ -45,6 +51,18 @@ async function setup(
         useValue: {
           listIncomes: () => of(incomes),
           listRecurringExpenses: () => of(recurringExpenses),
+        },
+      },
+      {
+        provide: DebtService,
+        useValue: {
+          listDebts: () => of(debts),
+        },
+      },
+      {
+        provide: CreditCardService,
+        useValue: {
+          listCreditCards: () => of(creditCards),
         },
       },
       {
@@ -175,6 +193,79 @@ describe('HomeComponent', () => {
     expect(planningCard.textContent).toContain('2.800,00');
     expect(planningCard.textContent).toContain('30% da renda comprometida');
     expect(planningCard.querySelector('a')?.getAttribute('href')).toBe('/planejamento');
+  });
+
+  it('exibe visão 360° de dívidas ativas, atrasadas e carteira de cartões em centavos inteiros', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 3, 5, 12, 0, 0));
+    try {
+      const fixture = await setup(
+        () =>
+          of({
+            ...empty,
+            totalRegistros: 1,
+            entradas: 5000,
+            saidas: 2000,
+            resultado: 3000,
+            saldoAcumulado: 3000,
+          }),
+        [],
+        [],
+        () => of(emptyHistory),
+        [
+          {
+            id: 'd1',
+            credor: 'Financiamento Auto',
+            valorTotal: 1000.5,
+            totalParcelas: 10,
+            parcelasPagas: 4,
+            status: 'ABERTA',
+          },
+          {
+            id: 'd2',
+            credor: 'Cartão Loja',
+            valorTotal: 500.25,
+            totalParcelas: 10,
+            parcelasPagas: 6,
+            status: 'ATRASADA',
+          },
+          {
+            id: 'd3',
+            credor: 'Empréstimo quitado',
+            valorTotal: 900,
+            totalParcelas: 5,
+            parcelasPagas: 5,
+            status: 'QUITADA',
+          },
+        ],
+        [
+          {
+            id: 'c1',
+            nomeCartao: 'Cartão A',
+            limite: 3500.4,
+            diaFechamento: 20,
+            diaVencimento: 28,
+          },
+          { id: 'c2', nomeCartao: 'Cartão B', limite: 1499.6, diaFechamento: 2, diaVencimento: 10 },
+        ],
+      );
+
+      const card360 = (fixture.nativeElement as HTMLElement).querySelector(
+        '.commitments-overview-card',
+      )!;
+      expect(card360).toBeTruthy();
+      expect(card360.textContent).toContain('1.500,75');
+      expect(card360.textContent).toContain('2 compromissos ativos');
+      expect(card360.textContent).toContain('1 atrasada');
+      expect(card360.textContent).toContain('60% das parcelas pagas');
+      expect(card360.textContent).toContain('5.000,00');
+      expect(card360.textContent).toContain('Cartão B');
+      expect(card360.textContent).toContain('dia 10');
+      expect(card360.querySelector('a[href="/dividas"]')).toBeTruthy();
+      expect(card360.querySelector('a[href="/cartoes"]')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sincroniza histórico mensal com navegação de período e janela 6/12 meses', async () => {

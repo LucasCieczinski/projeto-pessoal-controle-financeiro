@@ -44,70 +44,40 @@
     <div class="chart-legend" aria-hidden="true">
       <span><i class="dot dot--income"></i> Entradas</span>
       <span><i class="dot dot--expense"></i> Saídas</span>
+      <span><i class="dot dot--net"></i> Resultado líquido</span>
     </div>
 
     <div class="chart-canvas-wrap">
-      <svg
-        class="comparison-svg"
-        [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight"
-        role="group"
-        [attr.aria-label]="
-          'Gráfico de barras comparando entradas e saídas nos últimos ' +
+      <app-echarts-host
+        [option]="chartOption()"
+        [height]="256"
+        [ariaLabel]="
+          'Gráfico comparando entradas, saídas e resultado líquido nos últimos ' +
           selectedMonths() +
           ' meses'
         "
-      >
-        @for (y of gridLines; track y) {
-          <line class="grid-line" x1="16" [attr.y1]="y" [attr.x2]="svgWidth - 16" [attr.y2]="y" />
-        }
+        (pointSelected)="selectBarByIndex($event)"
+      />
+    </div>
 
-        @for (bar of bars(); track bar.key) {
-          <g
-            class="month-group"
-            [class.selected]="activeBar()?.key === bar.key"
-            tabindex="0"
-            role="button"
-            [attr.aria-pressed]="activeBar()?.key === bar.key"
-            [attr.aria-label]="bar.ariaLabel"
-            (click)="selectBar(bar.key)"
-            (focus)="selectBar(bar.key)"
-            (keydown)="onBarKeydown($event, bar.key)"
-          >
-            <rect
-              class="hit-area"
-              [attr.x]="bar.groupX"
-              y="8"
-              [attr.width]="bar.groupWidth"
-              [attr.height]="baselineY - 8"
-              rx="6"
-            />
-            <rect
-              class="bar bar--income"
-              [attr.x]="bar.incomeX"
-              [attr.y]="bar.incomeY"
-              [attr.width]="bar.barWidth"
-              [attr.height]="bar.incomeHeight"
-              rx="3"
-            />
-            <rect
-              class="bar bar--expense"
-              [attr.x]="bar.expenseX"
-              [attr.y]="bar.expenseY"
-              [attr.width]="bar.barWidth"
-              [attr.height]="bar.expenseHeight"
-              rx="3"
-            />
-            <text
-              class="axis-label"
-              [attr.x]="bar.labelX"
-              [attr.y]="svgHeight - 16"
-              text-anchor="middle"
-            >
-              {{ bar.shortLabel }}
-            </text>
-          </g>
-        }
-      </svg>
+    <div
+      class="month-selector-strip"
+      role="group"
+      aria-label="Selecionar competência para detalhes"
+    >
+      @for (bar of bars(); track bar.key) {
+        <button
+          type="button"
+          class="month-chip"
+          [class.selected]="activeBar()?.key === bar.key"
+          [attr.aria-pressed]="activeBar()?.key === bar.key"
+          [attr.aria-label]="bar.ariaLabel"
+          (click)="selectBar(bar.key)"
+          (keydown)="onBarKeydown($event, bar.key)"
+        >
+          {{ bar.shortLabel }}
+        </button>
+      }
     </div>
 
     @if (activeBar(); as detail) {

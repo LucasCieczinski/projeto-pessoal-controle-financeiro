@@ -1,0 +1,16 @@
+<a class="skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a>
+
+<app-private-header
+  [context]="pageContext.context()"
+  [userName]="userName()"
+  (logoutRequested)="logout()"
+/>
+
+<main id="conteudo-principal" class="private-main" tabindex="-1">
+  @if (sessionError()) {
+    <div class="layout-alert-wrap">
+      <p class="page-alert" role="alert">{{ sessionError() }}</p>
+    </div>
+  }
+  <router-outlet />
+</main>

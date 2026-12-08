@@ -35,8 +35,14 @@ describe('CreditCardsComponent', () => {
 
   function stubDialogs(page: HTMLElement): void {
     page.querySelectorAll('dialog').forEach((dialog) => {
-      Object.defineProperty(dialog, 'showModal', { configurable: true, value: () => dialog.setAttribute('open', '') });
-      Object.defineProperty(dialog, 'close', { configurable: true, value: () => dialog.removeAttribute('open') });
+      Object.defineProperty(dialog, 'showModal', {
+        configurable: true,
+        value: () => dialog.setAttribute('open', ''),
+      });
+      Object.defineProperty(dialog, 'close', {
+        configurable: true,
+        value: () => dialog.removeAttribute('open'),
+      });
     });
   }
 
@@ -302,5 +308,40 @@ describe('CreditCardsComponent', () => {
     fixture.componentInstance.deleteCard();
     await fixture.whenStable();
     expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('calcula janela de compra, régua do ciclo e usa carteira visual com editor drawer', async () => {
+    const listCreditCards = vi.fn(() => of(sampleCards));
+
+    await TestBed.configureTestingModule({
+      imports: [CreditCardsComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CreditCardService, useValue: { listCreditCards } },
+        { provide: AuthService, useValue: {} },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(CreditCardsComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const page = fixture.nativeElement as HTMLElement;
+
+    const bestWindowDate = new Date(2026, 11, 10);
+    expect(component.isBestPurchaseWindow(sampleCards[1], bestWindowDate)).toBe(true);
+    expect(component.isBestPurchaseWindow(sampleCards[0], new Date(2026, 11, 2))).toBe(true);
+    expect(component.isDueSoon(sampleCards[1], new Date(2026, 11, 12))).toBe(true);
+    expect(component.dueCountdownLabel(sampleCards[1], new Date(2026, 11, 15))).toBe('Vence hoje');
+    expect(component.dueCountdownLabel(sampleCards[1], new Date(2026, 11, 14))).toBe(
+      'Vence amanhã',
+    );
+    expect(component.dayPercent(1)).toBe(0);
+    expect(component.dayPercent(31)).toBe(100);
+
+    expect(page.querySelector('dl.cards-summary')).toBeTruthy();
+    expect(page.querySelector('.wallet-face')).toBeTruthy();
+    expect(page.querySelector('.cycle-ruler')).toBeTruthy();
+    expect(page.querySelector('.modal--drawer')).toBeTruthy();
   });
 });

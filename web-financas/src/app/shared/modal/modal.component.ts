@@ -1,5 +1,16 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, effect, ElementRef, inject, input, model, OnDestroy, output, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  model,
+  OnDestroy,
+  output,
+  viewChild,
+} from '@angular/core';
 import { ModalScrollLock } from './modal-scroll-lock.service';
 
 export type ModalCloseReason = 'cancel' | 'escape' | 'backdrop' | 'close-button' | 'programmatic';
@@ -7,6 +18,7 @@ let nextModalId = 0;
 
 @Component({
   selector: 'app-modal',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './modal.component.html',
   styleUrl: './modal.component.scss',
 })
@@ -98,8 +110,12 @@ export class ModalComponent implements OnDestroy {
     const dialog = this.dialog()?.nativeElement;
     if (!dialog || event.target !== dialog) return false;
     const rect = dialog.getBoundingClientRect();
-    return event.clientX < rect.left || event.clientX > rect.right
-      || event.clientY < rect.top || event.clientY > rect.bottom;
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
   }
 
   private finish(reason: ModalCloseReason): void {

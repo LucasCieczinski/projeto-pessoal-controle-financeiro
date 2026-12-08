@@ -1,36 +1,52 @@
-import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { CreateMovementRequest, Movement } from '../../core/movements/movement.models';
-import { AuthService } from '../../core/auth/auth.service';
 import { MovementService } from '../../core/movements/movement.service';
 import { MovementsComponent, parseAmount } from './movements.component';
 
 describe('MovementsComponent', () => {
-  const record: Movement = { id: 'edit-1', descricao: 'Mercado', valor: 58.9, tipo: 'SAIDA', categoria: 'Alimentação', dataMovimentacao: '2025-01-10', dataCadastro: '' };
+  const record: Movement = {
+    id: 'edit-1',
+    descricao: 'Mercado',
+    valor: 58.9,
+    tipo: 'SAIDA',
+    categoria: 'Alimentação',
+    dataMovimentacao: '2025-01-10',
+    dataCadastro: '',
+  };
 
   function stubDialogs(page: HTMLElement): void {
     page.querySelectorAll('dialog').forEach((dialog) => {
-      Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
-      Object.defineProperty(dialog, 'close', { value: () => dialog.removeAttribute('open') });
+      Object.defineProperty(dialog, 'showModal', {
+        value: () => dialog.setAttribute('open', ''),
+      });
+      Object.defineProperty(dialog, 'close', {
+        value: () => dialog.removeAttribute('open'),
+      });
     });
   }
 
-  it('preenche a edição, preserva o formulário quando falha e acompanha a mudança de mês', async () => {
+  it('preenche a edição no drawer, preserva o formulário quando falha e acompanha a mudança de mês', async () => {
     const response = new Subject<Movement>();
-    const update = vi.fn().mockReturnValueOnce(response).mockReturnValue(of({ ...record, dataMovimentacao: '2025-02-10' }));
+    const update = vi
+      .fn()
+      .mockReturnValueOnce(response)
+      .mockReturnValue(of({ ...record, dataMovimentacao: '2025-02-10' }));
     const forMonth = vi.fn(() => of([record]));
     await TestBed.configureTestingModule({
       imports: [MovementsComponent],
-      providers: [provideRouter([]), { provide: MovementService, useValue: { forMonth, update } }, { provide: AuthService, useValue: {} }],
+      providers: [provideRouter([]), { provide: MovementService, useValue: { forMonth, update } }],
     }).compileComponents();
     const fixture = TestBed.createComponent(MovementsComponent);
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
     stubDialogs(page);
+    expect(page.querySelector('dialog.modal--drawer')).toBeTruthy();
+
     page.querySelector<HTMLButtonElement>('[aria-label="Editar Mercado"]')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.form.controls.valor.value).toBe('58,90');
@@ -44,7 +60,13 @@ describe('MovementsComponent', () => {
     expect(fixture.componentInstance.form.controls.dataMovimentacao.value).toBe('2025-02-10');
     page.querySelector<HTMLButtonElement>('.confirm-action')!.click();
     await fixture.whenStable();
-    expect(update).toHaveBeenLastCalledWith('edit-1', { descricao: 'Mercado', valor: 58.9, tipo: 'SAIDA', categoria: 'Alimentação', dataMovimentacao: '2025-02-10' });
+    expect(update).toHaveBeenLastCalledWith('edit-1', {
+      descricao: 'Mercado',
+      valor: 58.9,
+      tipo: 'SAIDA',
+      categoria: 'Alimentação',
+      dataMovimentacao: '2025-02-10',
+    });
     expect(fixture.componentInstance.editorOpen()).toBe(false);
     expect(forMonth).toHaveBeenLastCalledWith('2025-02');
     expect(page.textContent).toContain('Movimentação atualizada');
@@ -53,10 +75,16 @@ describe('MovementsComponent', () => {
   it('exige confirmação para excluir, permite cancelar e impede exclusão duplicada', async () => {
     const response = new Subject<void>();
     const remove = vi.fn(() => response);
-    const forMonth = vi.fn().mockReturnValueOnce(of([record])).mockReturnValue(of([]));
+    const forMonth = vi
+      .fn()
+      .mockReturnValueOnce(of([record]))
+      .mockReturnValue(of([]));
     await TestBed.configureTestingModule({
       imports: [MovementsComponent],
-      providers: [provideRouter([]), { provide: MovementService, useValue: { forMonth, delete: remove } }, { provide: AuthService, useValue: {} }],
+      providers: [
+        provideRouter([]),
+        { provide: MovementService, useValue: { forMonth, delete: remove } },
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(MovementsComponent);
     fixture.detectChanges();
@@ -88,7 +116,7 @@ describe('MovementsComponent', () => {
     expect(page.querySelectorAll('.movement-row')).toHaveLength(0);
   });
 
-  it('envia pelo modal padrão, bloqueia envio duplicado e fecha após salvar', async () => {
+  it('envia pelo drawer padrão, bloqueia envio duplicado e fecha após salvar', async () => {
     const response = new Subject<Movement>();
     const create = vi.fn((_request: CreateMovementRequest) => response);
     await TestBed.configureTestingModule({
@@ -96,7 +124,6 @@ describe('MovementsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: MovementService, useValue: { forMonth: () => of([]), create } },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(MovementsComponent);
@@ -113,12 +140,20 @@ describe('MovementsComponent', () => {
     expect(create).not.toHaveBeenCalled();
     expect(document.activeElement?.id).toBe('movement-description');
     fixture.componentInstance.form.setValue({
-      tipo: 'SAIDA', descricao: ' Mercado ', valor: '58,90', categoria: 'Alimentação', dataMovimentacao: '2025-02-28',
+      tipo: 'SAIDA',
+      descricao: ' Mercado ',
+      valor: '58,90',
+      categoria: 'Alimentação',
+      dataMovimentacao: '2025-02-28',
     });
     submit.click();
     await fixture.whenStable();
     expect(create).toHaveBeenCalledWith({
-      tipo: 'SAIDA', descricao: 'Mercado', valor: 58.9, categoria: 'Alimentação', dataMovimentacao: '2025-02-28',
+      tipo: 'SAIDA',
+      descricao: 'Mercado',
+      valor: 58.9,
+      categoria: 'Alimentação',
+      dataMovimentacao: '2025-02-28',
     });
     expect(submit.disabled).toBe(true);
     expect(page.querySelector<HTMLFieldSetElement>('.editor-fields')!.disabled).toBe(true);
@@ -126,7 +161,11 @@ describe('MovementsComponent', () => {
     fixture.componentInstance.save();
     expect(create).toHaveBeenCalledTimes(1);
     expect(dialog.open).toBe(true);
-    response.next({ ...create.mock.calls[0][0], id: 'test', dataCadastro: '2025-02-28T12:00:00' });
+    response.next({
+      ...create.mock.calls[0][0],
+      id: 'test',
+      dataCadastro: '2025-02-28T12:00:00',
+    });
     response.complete();
     await fixture.whenStable();
     expect(dialog.open).toBe(false);
@@ -140,7 +179,6 @@ describe('MovementsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: MovementService, useValue: { forMonth: () => response } },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(MovementsComponent);
@@ -164,7 +202,6 @@ describe('MovementsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: MovementService, useValue: { forMonth: () => of([]) } },
-        { provide: AuthService, useValue: { logout: () => of(void 0) } },
       ],
     }).compileComponents();
 
@@ -178,7 +215,7 @@ describe('MovementsComponent', () => {
     expect(page.querySelector('button.primary-action')).not.toBeNull();
   });
 
-  it('filtra registros reais por tipo', async () => {
+  it('filtra por tipo, busca textual sem acento, categoria e calcula subtotal líquido diário', async () => {
     await TestBed.configureTestingModule({
       imports: [MovementsComponent],
       providers: [
@@ -186,30 +223,70 @@ describe('MovementsComponent', () => {
         {
           provide: MovementService,
           useValue: {
-            forMonth: () => of([
-              { id: '1', descricao: 'Salário', valor: 3200, tipo: 'ENTRADA', categoria: 'Trabalho', dataMovimentacao: '2026-09-10', dataCadastro: '2026-09-10T12:00:00' },
-              { id: '2', descricao: 'Mercado', valor: 85, tipo: 'SAIDA', categoria: 'Alimentação', dataMovimentacao: '2026-09-10', dataCadastro: '2026-09-10T11:00:00' },
-            ]),
+            forMonth: () =>
+              of([
+                {
+                  id: '1',
+                  descricao: 'Salário',
+                  valor: 3200.5,
+                  tipo: 'ENTRADA',
+                  categoria: 'Trabalho',
+                  dataMovimentacao: '2026-09-10',
+                  dataCadastro: '2026-09-10T12:00:00',
+                },
+                {
+                  id: '2',
+                  descricao: 'Mercado Pão',
+                  valor: 85.25,
+                  tipo: 'SAIDA',
+                  categoria: 'Alimentação',
+                  dataMovimentacao: '2026-09-10',
+                  dataCadastro: '2026-09-10T11:00:00',
+                },
+              ]),
           },
         },
-        { provide: AuthService, useValue: { logout: () => of(void 0) } },
       ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(MovementsComponent);
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.textContent).toContain('Salário');
-    expect(page.textContent).toContain('Mercado');
-    expect(fixture.componentInstance.totalFor('ENTRADA')).toBe(3200);
-    expect(fixture.componentInstance.totalFor('SAIDA')).toBe(85);
 
-    const entryButton = Array.from(page.querySelectorAll('.type-filters button'))
-      .find((button) => button.textContent?.includes('Entradas')) as HTMLButtonElement;
+    expect(page.querySelector('.day-subtotal')?.textContent).toContain('3.115,25');
+    expect(fixture.componentInstance.totalFor('ENTRADA')).toBe(3200.5);
+    expect(fixture.componentInstance.totalFor('SAIDA')).toBe(85.25);
+
+    const search = page.querySelector<HTMLInputElement>('.search-input')!;
+    search.value = 'pao';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.movement-row')).toHaveLength(1);
+    expect(page.textContent).toContain('Mercado Pão');
+    expect(page.querySelector('.day-subtotal')?.textContent).toContain('−');
+
+    page.querySelector<HTMLButtonElement>('.clear-filters')!.click();
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.movement-row')).toHaveLength(2);
+
+    const select = page.querySelector<HTMLSelectElement>('.category-select')!;
+    select.value = 'Trabalho';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.movement-row')).toHaveLength(1);
+    expect(page.textContent).toContain('Salário');
+
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const entryButton = Array.from(page.querySelectorAll('.type-filters button')).find((button) =>
+      button.textContent?.includes('Entradas'),
+    ) as HTMLButtonElement;
     entryButton.click();
     fixture.detectChanges();
     expect(page.textContent).toContain('Salário');
-    expect(page.textContent).not.toContain('Mercado');
+    expect(page.textContent).not.toContain('Mercado Pão');
   });
 
   it('abre o editor pelo atalho da navbar mesmo já estando em movimentações', async () => {
@@ -217,7 +294,6 @@ describe('MovementsComponent', () => {
       providers: [
         provideRouter([{ path: 'movimentacoes', component: MovementsComponent }]),
         { provide: MovementService, useValue: { forMonth: () => of([]) } },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
 
@@ -232,7 +308,6 @@ describe('MovementsComponent', () => {
     await harness.fixture.whenStable();
 
     expect(component.editorOpen()).toBe(true);
-    // O parâmetro é consumido para não reabrir o editor em futuras navegações.
     expect(router.routerState.snapshot.root.queryParams['novo']).toBeUndefined();
   });
 });
@@ -251,7 +326,6 @@ describe('parseAmount', () => {
       providers: [
         provideRouter([]),
         { provide: MovementService, useValue: { forMonth: () => of([]) } },
-        { provide: AuthService, useValue: {} },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(MovementsComponent);

@@ -1,4 +1,3 @@
-import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { ErrorNotificationService } from './error-notification.service';
 
@@ -25,6 +24,23 @@ describe('ErrorNotificationService', () => {
     service.show('aviso');
     expect(service.toasts()).toHaveLength(1);
     vi.advanceTimersByTime(6000);
+    expect(service.toasts()).toHaveLength(0);
+  });
+
+  it('pausa e retoma a expiração automática ao interagir com o aviso', () => {
+    const service = new ErrorNotificationService();
+    service.show('sessão instável', 'warning');
+    const id = service.toasts()[0].id;
+
+    vi.advanceTimersByTime(2500);
+    service.pause(id);
+    vi.advanceTimersByTime(10000);
+    expect(service.toasts()).toHaveLength(1);
+
+    service.resume(id);
+    vi.advanceTimersByTime(3400);
+    expect(service.toasts()).toHaveLength(1);
+    vi.advanceTimersByTime(100);
     expect(service.toasts()).toHaveLength(0);
   });
 

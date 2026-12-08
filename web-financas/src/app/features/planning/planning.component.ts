@@ -1,19 +1,42 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
+import { Router } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { ApiError } from '../../core/auth/auth.models';
-import { AuthService } from '../../core/auth/auth.service';
+import { PageContextService } from '../../core/layout/page-context.service';
 import { Income, RecurringExpense } from '../../core/planning/planning.models';
 import { PlanningService } from '../../core/planning/planning.service';
+import {
+  formatAmountInput,
+  formatMoney,
+  formatSignedMoney,
+  parsePositiveAmount,
+  toCents,
+} from '../../core/utils/money';
 import { ModalComponent } from '../../shared/modal/modal.component';
-import { PrivateHeaderComponent } from '../../shared/private-header/private-header.component';
-import { parseAmount } from '../movements/movements.component';
+import { PlanningCommitmentChartComponent } from '../../shared/planning-commitment-chart/planning-commitment-chart.component';
 
 const amountValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
-  parseAmount(String(control.value ?? '')) === null ? { amount: true } : null;
+  parsePositiveAmount(String(control.value ?? '')) === null ? { amount: true } : null;
 
 const dueDayValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const raw = String(control.value ?? '').trim();
@@ -24,7 +47,8 @@ const dueDayValidator: ValidatorFn = (control: AbstractControl): ValidationError
 
 @Component({
   selector: 'app-planning',
-  imports: [ReactiveFormsModule, RouterLink, PrivateHeaderComponent, ModalComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, ModalComponent, PlanningCommitmentChartComponent],
   templateUrl: './planning.component.html',
   styleUrl: './planning.component.scss',
 })
@@ -40,26 +64,38 @@ export class PlanningComponent implements OnInit {
   deletingExpense?: RecurringExpense;
 
   private readonly incomeFormElement = viewChild<ElementRef<HTMLFormElement>>('incomeFormElement');
-  private readonly expenseFormElement = viewChild<ElementRef<HTMLFormElement>>('expenseFormElement');
+  private readonly expenseFormElement =
+    viewChild<ElementRef<HTMLFormElement>>('expenseFormElement');
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly planningService = inject(PlanningService);
-  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pageContext = inject(PageContextService, { optional: true });
   private loadSequence = 0;
 
   readonly incomeForm = this.formBuilder.group({
-    fonte: this.formBuilder.control('', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]),
+    fonte: this.formBuilder.control('', [
+      Validators.required,
+      Validators.pattern(/\S/),
+      Validators.maxLength(100),
+    ]),
     valorBase: this.formBuilder.control('', [Validators.required, amountValidator]),
     ativo: this.formBuilder.control(true),
   });
 
   readonly expenseForm = this.formBuilder.group({
-    descricao: this.formBuilder.control('', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]),
+    descricao: this.formBuilder.control('', [
+      Validators.required,
+      Validators.pattern(/\S/),
+      Validators.maxLength(150),
+    ]),
     valor: this.formBuilder.control('', [Validators.required, amountValidator]),
-    diaVencimento: this.formBuilder.control<string | number | null>('10', [Validators.required, dueDayValidator]),
+    diaVencimento: this.formBuilder.control<string | number | null>('10', [
+      Validators.required,
+      dueDayValidator,
+    ]),
     ativo: this.formBuilder.control(true),
   });
 
@@ -82,23 +118,24 @@ export class PlanningComponent implements OnInit {
   incomeDeleteError = '';
   expenseSaveError = '';
   expenseDeleteError = '';
-  sessionError = '';
+  actionError = '';
   successMessage = '';
 
   ngOnInit(): void {
+    this.pageContext?.set('Planejamento fixo');
     this.loadPlanning();
   }
 
   get activeIncomesCents(): number {
     return this.incomes
       .filter((income) => income.ativo)
-      .reduce((cents, income) => cents + Math.round(income.valorBase * 100), 0);
+      .reduce((cents, income) => cents + toCents(income.valorBase), 0);
   }
 
   get activeExpensesCents(): number {
     return this.recurringExpenses
       .filter((expense) => expense.ativo)
-      .reduce((cents, expense) => cents + Math.round(expense.valor * 100), 0);
+      .reduce((cents, expense) => cents + toCents(expense.valor), 0);
   }
 
   get totalActiveIncomes(): number {
@@ -122,33 +159,29 @@ export class PlanningComponent implements OnInit {
 
   get sortedRecurringExpenses(): RecurringExpense[] {
     return [...this.recurringExpenses].sort(
-      (a, b) => a.diaVencimento - b.diaVencimento || a.descricao.localeCompare(b.descricao, 'pt-BR'),
+      (a, b) =>
+        a.diaVencimento - b.diaVencimento || a.descricao.localeCompare(b.descricao, 'pt-BR'),
     );
   }
 
   formatMoney(value: number): string {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    return formatMoney(value);
   }
 
   formatSignedMoney(value: number): string {
-    const sign = value > 0 ? '+ ' : value < 0 ? '− ' : '';
-    return sign + this.formatMoney(Math.abs(value));
+    return formatSignedMoney(value);
   }
 
   formatIncomeAmountField(): void {
-    const amount = parseAmount(this.incomeForm.controls.valorBase.value);
+    const amount = parsePositiveAmount(this.incomeForm.controls.valorBase.value);
     if (amount === null) return;
-    this.incomeForm.controls.valorBase.setValue(
-      new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount),
-    );
+    this.incomeForm.controls.valorBase.setValue(formatAmountInput(amount));
   }
 
   formatExpenseAmountField(): void {
-    const amount = parseAmount(this.expenseForm.controls.valor.value);
+    const amount = parsePositiveAmount(this.expenseForm.controls.valor.value);
     if (amount === null) return;
-    this.expenseForm.controls.valor.setValue(
-      new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount),
-    );
+    this.expenseForm.controls.valor.setValue(formatAmountInput(amount));
   }
 
   incomeFieldInvalid(name: 'fonte' | 'valorBase'): boolean {
@@ -197,6 +230,7 @@ export class PlanningComponent implements OnInit {
   openIncomeEditor(income?: Income): void {
     this.editingIncome = income;
     this.successMessage = '';
+    this.actionError = '';
     this.incomeForm.reset({
       fonte: income?.fonte ?? '',
       valorBase: income ? income.valorBase.toFixed(2).replace('.', ',') : '',
@@ -219,12 +253,14 @@ export class PlanningComponent implements OnInit {
     this.incomeSaveError = '';
     if (this.incomeForm.invalid) {
       this.incomeForm.markAllAsTouched();
-      this.incomeFormElement()?.nativeElement.querySelector<HTMLElement>('input.ng-invalid')?.focus();
+      this.incomeFormElement()
+        ?.nativeElement.querySelector<HTMLElement>('input.ng-invalid')
+        ?.focus();
       return;
     }
 
     const value = this.incomeForm.getRawValue();
-    const amount = parseAmount(value.valorBase);
+    const amount = parsePositiveAmount(value.valorBase);
     if (amount === null) return;
 
     this.isSavingIncome = true;
@@ -264,9 +300,9 @@ export class PlanningComponent implements OnInit {
           this.incomeSaveError =
             error.status === 0
               ? 'Não foi possível confirmar o registro. Confira sua conexão e tente novamente.'
-              : Object.values(apiError?.campos ?? {})[0] ??
+              : (Object.values(apiError?.campos ?? {})[0] ??
                 apiError?.mensagem ??
-                'Não foi possível salvar a fonte de renda. Tente novamente.';
+                'Não foi possível salvar a fonte de renda. Tente novamente.');
         },
       });
   }
@@ -275,6 +311,7 @@ export class PlanningComponent implements OnInit {
     if (this.togglingIncomeId) return;
     this.togglingIncomeId = income.id;
     this.successMessage = '';
+    this.actionError = '';
     this.planningService
       .updateIncome(income.id, {
         fonte: income.fonte,
@@ -300,7 +337,8 @@ export class PlanningComponent implements OnInit {
             void this.router.navigate(['/login']);
             return;
           }
-          this.sessionError = 'Não foi possível atualizar o status da fonte de renda. Tente novamente.';
+          this.actionError =
+            'Não foi possível atualizar o status da fonte de renda. Tente novamente.';
         },
       });
   }
@@ -339,7 +377,8 @@ export class PlanningComponent implements OnInit {
           this.incomeDeleteError =
             error.status === 0
               ? 'Não foi possível confirmar a exclusão. Confira sua conexão e tente novamente.'
-              : (error.error as ApiError)?.mensagem ?? 'Não foi possível excluir a fonte de renda. Tente novamente.';
+              : ((error.error as ApiError)?.mensagem ??
+                'Não foi possível excluir a fonte de renda. Tente novamente.');
         },
       });
   }
@@ -347,6 +386,7 @@ export class PlanningComponent implements OnInit {
   openExpenseEditor(expense?: RecurringExpense): void {
     this.editingExpense = expense;
     this.successMessage = '';
+    this.actionError = '';
     this.expenseForm.reset({
       descricao: expense?.descricao ?? '',
       valor: expense ? expense.valor.toFixed(2).replace('.', ',') : '',
@@ -370,15 +410,24 @@ export class PlanningComponent implements OnInit {
     this.expenseSaveError = '';
     if (this.expenseForm.invalid) {
       this.expenseForm.markAllAsTouched();
-      this.expenseFormElement()?.nativeElement.querySelector<HTMLElement>('input.ng-invalid')?.focus();
+      this.expenseFormElement()
+        ?.nativeElement.querySelector<HTMLElement>('input.ng-invalid')
+        ?.focus();
       return;
     }
 
     const value = this.expenseForm.getRawValue();
-    const amount = parseAmount(value.valor);
+    const amount = parsePositiveAmount(value.valor);
     const dueDayRaw = String(value.diaVencimento ?? '').trim();
     const diaVencimento = dueDayRaw === '' ? NaN : Number(dueDayRaw);
-    if (amount === null || !Number.isInteger(diaVencimento) || diaVencimento < 1 || diaVencimento > 31) return;
+    if (
+      amount === null ||
+      !Number.isInteger(diaVencimento) ||
+      diaVencimento < 1 ||
+      diaVencimento > 31
+    ) {
+      return;
+    }
 
     this.isSavingExpense = true;
     const request = {
@@ -418,9 +467,9 @@ export class PlanningComponent implements OnInit {
           this.expenseSaveError =
             error.status === 0
               ? 'Não foi possível confirmar o registro. Confira sua conexão e tente novamente.'
-              : Object.values(apiError?.campos ?? {})[0] ??
+              : (Object.values(apiError?.campos ?? {})[0] ??
                 apiError?.mensagem ??
-                'Não foi possível salvar o gasto recorrente. Tente novamente.';
+                'Não foi possível salvar o gasto recorrente. Tente novamente.');
         },
       });
   }
@@ -429,6 +478,7 @@ export class PlanningComponent implements OnInit {
     if (this.togglingExpenseId) return;
     this.togglingExpenseId = expense.id;
     this.successMessage = '';
+    this.actionError = '';
     this.planningService
       .updateRecurringExpense(expense.id, {
         descricao: expense.descricao,
@@ -445,7 +495,9 @@ export class PlanningComponent implements OnInit {
       )
       .subscribe({
         next: (updated) => {
-          this.recurringExpenses = this.recurringExpenses.map((item) => (item.id === updated.id ? updated : item));
+          this.recurringExpenses = this.recurringExpenses.map((item) =>
+            item.id === updated.id ? updated : item,
+          );
           this.successMessage = updated.ativo
             ? `Gasto "${updated.descricao}" ativado no planejamento.`
             : `Gasto "${updated.descricao}" marcado como inativo.`;
@@ -455,7 +507,8 @@ export class PlanningComponent implements OnInit {
             void this.router.navigate(['/login']);
             return;
           }
-          this.sessionError = 'Não foi possível atualizar o status do gasto recorrente. Tente novamente.';
+          this.actionError =
+            'Não foi possível atualizar o status do gasto recorrente. Tente novamente.';
         },
       });
   }
@@ -494,18 +547,9 @@ export class PlanningComponent implements OnInit {
           this.expenseDeleteError =
             error.status === 0
               ? 'Não foi possível confirmar a exclusão. Confira sua conexão e tente novamente.'
-              : (error.error as ApiError)?.mensagem ?? 'Não foi possível excluir o gasto recorrente. Tente novamente.';
+              : ((error.error as ApiError)?.mensagem ??
+                'Não foi possível excluir o gasto recorrente. Tente novamente.');
         },
       });
-  }
-
-  logout(): void {
-    this.authService.logout().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => void this.router.navigate(['/login']),
-      error: () => {
-        this.sessionError = 'Não conseguimos encerrar sua sessão. Tente novamente.';
-        this.changeDetector.markForCheck();
-      },
-    });
   }
 }

@@ -8,8 +8,13 @@
     <div class="story-content">
       <p class="eyebrow">FINANÇAS PARA A VIDA COMO ELA É</p>
       <p class="story-title">Dinheiro é assunto de <em>gente.</em></p>
-      <p class="story-lead">Um espaço para olhar seu mês com mais clareza, no seu ritmo e sem julgamento.</p>
-      <div class="story-note"><span class="note-label">O NOSSO JEITO</span><p>anotar <span>→</span> entender <span>→</span> escolher</p></div>
+      <p class="story-lead">
+        Um espaço para olhar seu mês com mais clareza, no seu ritmo e sem julgamento.
+      </p>
+      <div class="story-note">
+        <span class="note-label">O NOSSO JEITO</span>
+        <p>anotar <span>→</span> entender <span>→</span> escolher</p>
+      </div>
     </div>
 
     <small>À TONA <span aria-hidden="true">✳</span> UM MÊS DE CADA VEZ</small>
@@ -21,7 +26,10 @@
         <img src="brand-mark.svg" alt="" width="38" height="38" />
         <span>à tona<span class="brand-accent">.</span></span>
       </a>
-      <a class="back-link" routerLink="/">← Voltar ao site</a>
+      <div class="form-topbar">
+        <a class="back-link" routerLink="/">← Voltar ao site</a>
+        <app-theme-toggle variant="surface" [compact]="true" />
+      </div>
       <ng-content />
     </div>
   </section>

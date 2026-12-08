@@ -1,0 +1,65 @@
+<section class="commitment-chart-card" aria-labelledby="commitment-chart-title">
+  <header class="chart-head">
+    <div>
+      <h2 id="commitment-chart-title">Distribuição da renda ativa</h2>
+      <p>Peso dos custos fixos frente à margem livre prevista</p>
+    </div>
+  </header>
+
+  @if (!hasChartData()) {
+    <div class="chart-empty">
+      <p>Ative ao menos uma renda ou gasto fixo para enxergar a distribuição mensal.</p>
+    </div>
+  } @else {
+    <div class="chart-grid">
+      <div class="donut-wrap">
+        <app-echarts-host
+          [option]="chartOption()"
+          [height]="196"
+          ariaLabel="Gráfico de distribuição da renda prevista entre gastos fixos e margem livre"
+        />
+        <div class="donut-center" aria-hidden="true">
+          <strong [class.over]="freeMarginCents() < 0">{{ commitmentPercent() }}%</strong>
+          <span>comprometido</span>
+        </div>
+      </div>
+
+      <ul class="slice-list" aria-label="Composição da renda prevista">
+        @for (slice of slices(); track slice.name) {
+          <li class="slice-item">
+            <span
+              class="slice-dot"
+              [style.background]="'var(' + slice.colorToken + ')'"
+              aria-hidden="true"
+            ></span>
+            <span class="slice-name">{{ slice.name }}</span>
+            <strong class="slice-amount">{{ slice.amountFormatted }}</strong>
+            <span class="slice-percent">{{ slice.percent }}%</span>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <table class="sr-only">
+      <caption>
+        Distribuição da renda ativa em planejamento fixo
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Categoria</th>
+          <th scope="col">Valor</th>
+          <th scope="col">Participação</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (slice of slices(); track slice.name) {
+          <tr>
+            <th scope="row">{{ slice.name }}</th>
+            <td>{{ slice.amountFormatted }}</td>
+            <td>{{ slice.percent }}%</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

@@ -1,6 +1,18 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DOCUMENT,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import type { EChartsCoreOption } from 'echarts/core';
 import { MonthlyHistoryItem } from '../../core/movements/movement.models';
+import { ThemeService } from '../../core/theme/theme.service';
+import { escapeHtml, prefersReducedMotion, readThemeColor } from '../../core/utils/theme-colors';
+import { EChartsHostComponent } from '../echarts-host/echarts-host.component';
 
 export interface ChartMonthBar {
   key: string;
@@ -16,26 +28,8 @@ export interface ChartMonthBar {
   resultadoFormatted: string;
   isPositiveResult: boolean;
   isNegativeResult: boolean;
-  groupX: number;
-  groupWidth: number;
-  incomeX: number;
-  incomeY: number;
-  incomeHeight: number;
-  expenseX: number;
-  expenseY: number;
-  expenseHeight: number;
-  barWidth: number;
-  labelX: number;
   ariaLabel: string;
 }
-
-const SVG_WIDTH = 640;
-const SVG_HEIGHT = 220;
-const PLOT_TOP = 16;
-const PLOT_BOTTOM = 178;
-const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
-const PLOT_LEFT = 16;
-const PLOT_RIGHT = SVG_WIDTH - 16;
 
 const SHORT_MONTHS = [
   'jan',
@@ -80,13 +74,29 @@ function formatSignedCurrency(value: number): string {
   return sign + formatCurrency(Math.abs(value));
 }
 
+function formatCompactAxis(value: number): string {
+  if (value === 0) return 'R$ 0';
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '−' : '';
+  if (abs >= 1000) {
+    const k = abs / 1000;
+    const formatted = Number.isInteger(k) ? String(k) : k.toFixed(1).replace('.', ',');
+    return `${sign}R$ ${formatted}k`;
+  }
+  return `${sign}R$ ${Math.round(abs)}`;
+}
+
 @Component({
   selector: 'app-monthly-comparison-chart',
-  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [EChartsHostComponent],
   templateUrl: './monthly-comparison-chart.component.html',
   styleUrl: './monthly-comparison-chart.component.scss',
 })
 export class MonthlyComparisonChartComponent {
+  private readonly themeService = inject(ThemeService);
+  private readonly document = inject(DOCUMENT);
+
   readonly items = input<MonthlyHistoryItem[]>([]);
   readonly selectedMonths = input<6 | 12>(12);
   readonly loading = input(false);
@@ -96,10 +106,6 @@ export class MonthlyComparisonChartComponent {
   readonly retryRequested = output<void>();
 
   readonly selectedKey = signal<string | null>(null);
-  readonly svgWidth = SVG_WIDTH;
-  readonly svgHeight = SVG_HEIGHT;
-  readonly baselineY = PLOT_BOTTOM;
-  readonly gridLines = [PLOT_TOP, PLOT_TOP + Math.round(PLOT_HEIGHT / 2), PLOT_BOTTOM];
 
   readonly hasData = computed(() =>
     this.items().some((item) => toCents(item.entradas) > 0 || toCents(item.saidas) > 0),
@@ -109,37 +115,11 @@ export class MonthlyComparisonChartComponent {
     const list = this.items();
     if (list.length === 0) return [];
 
-    const maxCents = Math.max(
-      1,
-      ...list.map((item) => Math.max(toCents(item.entradas), toCents(item.saidas))),
-    );
-    const plotWidth = PLOT_RIGHT - PLOT_LEFT;
-    const slotWidth = plotWidth / list.length;
-    const barWidth = Math.max(6, Math.min(20, Math.floor((slotWidth - 8) / 2)));
-    const pairGap = 3;
-    const pairWidth = barWidth * 2 + pairGap;
-
-    return list.map((item, idx) => {
+    return list.map((item) => {
       const monthIdx = Math.min(11, Math.max(0, item.mes - 1));
       const shortYear = String(item.ano).slice(-2);
       const shortLabel = `${SHORT_MONTHS[monthIdx]}/${shortYear}`;
       const fullLabel = `${FULL_MONTHS[monthIdx]} de ${item.ano}`;
-
-      const incomeCents = toCents(item.entradas);
-      const expenseCents = toCents(item.saidas);
-
-      const rawIncomeH = Math.round((incomeCents / maxCents) * PLOT_HEIGHT);
-      const rawExpenseH = Math.round((expenseCents / maxCents) * PLOT_HEIGHT);
-      const incomeHeight = incomeCents > 0 ? Math.max(3, rawIncomeH) : 0;
-      const expenseHeight = expenseCents > 0 ? Math.max(3, rawExpenseH) : 0;
-
-      const groupX = Number((PLOT_LEFT + idx * slotWidth).toFixed(2));
-      const startX = Number((groupX + (slotWidth - pairWidth) / 2).toFixed(2));
-      const incomeX = startX;
-      const expenseX = Number((startX + barWidth + pairGap).toFixed(2));
-      const incomeY = PLOT_BOTTOM - incomeHeight;
-      const expenseY = PLOT_BOTTOM - expenseHeight;
-      const labelX = Number((groupX + slotWidth / 2).toFixed(2));
 
       const entradasFormatted = formatCurrency(item.entradas);
       const saidasFormatted = formatCurrency(item.saidas);
@@ -159,17 +139,7 @@ export class MonthlyComparisonChartComponent {
         resultadoFormatted,
         isPositiveResult: item.resultado > 0,
         isNegativeResult: item.resultado < 0,
-        groupX,
-        groupWidth: Number(slotWidth.toFixed(2)),
-        incomeX,
-        incomeY,
-        incomeHeight,
-        expenseX,
-        expenseY,
-        expenseHeight,
-        barWidth,
-        labelX,
-        ariaLabel: `${fullLabel}: Entradas ${entradasFormatted}, Saídas ${saidasFormatted}, Resultado ${resultadoFormatted}`,
+        ariaLabel: `${shortLabel} — ${fullLabel}: Entradas ${entradasFormatted}, Saídas ${saidasFormatted}, Resultado ${resultadoFormatted}`,
       };
     });
   });
@@ -185,6 +155,141 @@ export class MonthlyComparisonChartComponent {
     return list[list.length - 1];
   });
 
+  readonly chartOption = computed<EChartsCoreOption | null>(() => {
+    const list = this.bars();
+    if (list.length === 0 || !this.hasData()) return null;
+
+    const isDark = this.themeService.isDark();
+    const incomeColor = readThemeColor(
+      this.document,
+      '--chart-income',
+      isDark ? '#42b88d' : '#2f8a68',
+    );
+    const expenseColor = readThemeColor(
+      this.document,
+      '--chart-expense',
+      isDark ? '#eb8b6d' : '#c45b43',
+    );
+    const netColor = readThemeColor(this.document, '--chart-net', isDark ? '#ece6dc' : '#25243b');
+    const gridColor = readThemeColor(this.document, '--chart-grid', isDark ? '#323044' : '#e3ddd3');
+    const fgColor = readThemeColor(this.document, '--fg', isDark ? '#ede7dd' : '#25243b');
+    const mutedColor = readThemeColor(this.document, '--fg-muted', isDark ? '#b4b1c5' : '#656275');
+    const surfaceColor = readThemeColor(
+      this.document,
+      '--surface-elevated',
+      isDark ? '#272536' : '#fffdf9',
+    );
+    const borderColor = readThemeColor(this.document, '--border', isDark ? '#3a384c' : '#ded8ce');
+
+    const reducedMotion = prefersReducedMotion(this.document);
+
+    return {
+      animation: !reducedMotion,
+      animationDuration: 260,
+      color: [incomeColor, expenseColor, netColor],
+      grid: {
+        top: 16,
+        right: 10,
+        bottom: 26,
+        left: 8,
+        containLabel: true,
+      },
+      tooltip: {
+        trigger: 'axis',
+        confine: true,
+        axisPointer: {
+          type: 'shadow',
+        },
+        backgroundColor: surfaceColor,
+        borderColor,
+        borderWidth: 1,
+        textStyle: {
+          color: fgColor,
+          fontSize: 12,
+        },
+        formatter: (params: unknown) => {
+          const items = Array.isArray(params) ? params : [];
+          const idx = typeof items[0]?.dataIndex === 'number' ? items[0].dataIndex : -1;
+          const bar = idx >= 0 ? list[idx] : undefined;
+          if (!bar) return '';
+          return [
+            `<div style="font-weight:700;margin-bottom:6px;">${escapeHtml(bar.fullLabel)}</div>`,
+            `<div>Entradas: <strong>${escapeHtml(bar.entradasFormatted)}</strong></div>`,
+            `<div>Saídas: <strong>${escapeHtml(bar.saidasFormatted)}</strong></div>`,
+            `<div style="margin-top:4px;border-top:1px solid ${borderColor};padding-top:4px;">Resultado: <strong>${escapeHtml(bar.resultadoFormatted)}</strong></div>`,
+          ].join('');
+        },
+      },
+      xAxis: {
+        type: 'category',
+        data: list.map((bar) => bar.shortLabel),
+        axisLine: { lineStyle: { color: gridColor } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: mutedColor,
+          fontSize: 12,
+          hideOverlap: true,
+          interval: 'auto',
+          margin: 10,
+        },
+      },
+      yAxis: {
+        type: 'value',
+        splitNumber: 4,
+        splitLine: {
+          lineStyle: {
+            color: gridColor,
+            type: 'dashed',
+          },
+        },
+        axisLabel: {
+          color: mutedColor,
+          fontSize: 12,
+          formatter: (val: number) => formatCompactAxis(val),
+        },
+      },
+      series: [
+        {
+          name: 'Entradas',
+          type: 'bar',
+          barMaxWidth: list.length <= 6 ? 22 : 14,
+          barGap: '20%',
+          itemStyle: {
+            color: incomeColor,
+            borderRadius: [4, 4, 0, 0],
+          },
+          data: list.map((bar) => bar.entradas),
+        },
+        {
+          name: 'Saídas',
+          type: 'bar',
+          barMaxWidth: list.length <= 6 ? 22 : 14,
+          itemStyle: {
+            color: expenseColor,
+            borderRadius: [4, 4, 0, 0],
+          },
+          data: list.map((bar) => bar.saidas),
+        },
+        {
+          name: 'Resultado',
+          type: 'line',
+          smooth: 0.25,
+          symbol: 'circle',
+          symbolSize: 6,
+          lineStyle: {
+            color: netColor,
+            width: 2,
+            type: 'dashed',
+          },
+          itemStyle: {
+            color: netColor,
+          },
+          data: list.map((bar) => bar.resultado),
+        },
+      ],
+    };
+  });
+
   selectPeriod(months: 6 | 12): void {
     if (this.selectedMonths() === months) return;
     this.selectedKey.set(null);
@@ -193,6 +298,13 @@ export class MonthlyComparisonChartComponent {
 
   selectBar(key: string): void {
     this.selectedKey.set(key);
+  }
+
+  selectBarByIndex(index: number): void {
+    const target = this.bars()[index];
+    if (target) {
+      this.selectedKey.set(target.key);
+    }
   }
 
   onBarKeydown(event: KeyboardEvent, key: string): void {

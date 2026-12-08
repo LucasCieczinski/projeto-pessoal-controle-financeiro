@@ -1,0 +1,450 @@
+import { Page, Route } from '@playwright/test';
+import { CreditCard, CreditCardRequest } from '../../src/app/core/credit-cards/credit-card.models';
+import { Debt, DebtRequest } from '../../src/app/core/debts/debt.models';
+import {
+  CreateMovementRequest,
+  Movement,
+  MovementHistoryResponse,
+  MovementSummary,
+} from '../../src/app/core/movements/movement.models';
+import {
+  Income,
+  IncomeRequest,
+  RecurringExpense,
+  RecurringExpenseRequest,
+} from '../../src/app/core/planning/planning.models';
+
+export interface ApiMockOptions {
+  authenticated?: boolean;
+  emptySummary?: boolean;
+  emptyMovements?: boolean;
+  failSummaryCount?: number;
+  holdSummary?: boolean;
+}
+
+export interface ApiMockController {
+  releaseSummary: () => void;
+  setFailSummaryCount: (count: number) => void;
+}
+
+function currentMonthIso(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+function isoDateInCurrentMonth(day: number): string {
+  return `${currentMonthIso()}-${String(day).padStart(2, '0')}`;
+}
+
+function createInitialMovements(): Movement[] {
+  return [
+    {
+      id: 'mov-1',
+      descricao: 'Salário mensal',
+      valor: 6500,
+      tipo: 'ENTRADA',
+      categoria: 'Renda',
+      dataMovimentacao: isoDateInCurrentMonth(5),
+      dataCadastro: `${isoDateInCurrentMonth(5)}T09:00:00Z`,
+    },
+    {
+      id: 'mov-2',
+      descricao: 'Supermercado do mês',
+      valor: 840.5,
+      tipo: 'SAIDA',
+      categoria: 'Alimentação',
+      dataMovimentacao: isoDateInCurrentMonth(6),
+      dataCadastro: `${isoDateInCurrentMonth(6)}T18:30:00Z`,
+    },
+    {
+      id: 'mov-3',
+      descricao: 'Aluguel apartamento',
+      valor: 1950,
+      tipo: 'SAIDA',
+      categoria: 'Moradia',
+      dataMovimentacao: isoDateInCurrentMonth(6),
+      dataCadastro: `${isoDateInCurrentMonth(6)}T10:15:00Z`,
+    },
+  ];
+}
+
+function createInitialIncomes(): Income[] {
+  return [
+    { id: 'inc-1', fonte: 'Salário CLT', valorBase: 6500, ativo: true },
+    { id: 'inc-2', fonte: 'Consultoria extra', valorBase: 1200, ativo: false },
+  ];
+}
+
+function createInitialRecurringExpenses(): RecurringExpense[] {
+  return [
+    { id: 'exp-1', descricao: 'Aluguel', valor: 1950, diaVencimento: 5, ativo: true },
+    { id: 'exp-2', descricao: 'Internet fibra', valor: 119.9, diaVencimento: 15, ativo: true },
+  ];
+}
+
+function createInitialDebts(): Debt[] {
+  return [
+    {
+      id: 'debt-1',
+      credor: 'Financiamento Banco Itaú',
+      valorTotal: 4800,
+      totalParcelas: 12,
+      parcelasPagas: 3,
+      status: 'ABERTA',
+    },
+    {
+      id: 'debt-2',
+      credor: 'Empréstimo Coop',
+      valorTotal: 1200,
+      totalParcelas: 4,
+      parcelasPagas: 4,
+      status: 'QUITADA',
+    },
+  ];
+}
+
+function createInitialCards(): CreditCard[] {
+  return [
+    {
+      id: 'card-1',
+      nomeCartao: 'Cartão Nubank',
+      limite: 4500,
+      diaFechamento: 8,
+      diaVencimento: 15,
+    },
+    {
+      id: 'card-2',
+      nomeCartao: 'Cartão Inter',
+      limite: 2500,
+      diaFechamento: 20,
+      diaVencimento: 28,
+    },
+  ];
+}
+
+function json(route: Route, body: unknown, status = 200): Promise<void> {
+  return route.fulfill({
+    status,
+    contentType: 'application/json; charset=utf-8',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function installApiMock(
+  page: Page,
+  options: ApiMockOptions = {},
+): Promise<ApiMockController> {
+  let authenticated = options.authenticated ?? true;
+  let failSummaryCount = options.failSummaryCount ?? 0;
+  let holdSummary = options.holdSummary ?? false;
+  let releaseSummaryFn: (() => void) | null = null;
+  let summaryPromise = holdSummary
+    ? new Promise<void>((resolve) => {
+        releaseSummaryFn = resolve;
+      })
+    : Promise.resolve();
+
+  const movements = options.emptyMovements ? [] : createInitialMovements();
+  const incomes = createInitialIncomes();
+  const recurringExpenses = createInitialRecurringExpenses();
+  const debts = createInitialDebts();
+  const creditCards = createInitialCards();
+
+  let seq = 100;
+  const nextId = (prefix: string) => `${prefix}-${++seq}`;
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api\/v1/, '');
+    const method = request.method();
+
+    if (path === '/auth/csrf' && method === 'GET') {
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/auth/login' && method === 'POST') {
+      authenticated = true;
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/auth/logout' && method === 'POST') {
+      authenticated = false;
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/auth/refresh' && method === 'POST') {
+      return authenticated
+        ? route.fulfill({ status: 204 })
+        : json(route, { mensagem: 'Não autenticado' }, 401);
+    }
+
+    if (path === '/users' && method === 'POST') {
+      const body = request.postDataJSON() as { nome: string; email: string };
+      return json(
+        route,
+        {
+          id: 'user-1',
+          nome: body.nome,
+          email: body.email,
+          dataCriacao: '2026-12-01T10:00:00Z',
+        },
+        201,
+      );
+    }
+
+    if (path === '/users/me' && method === 'GET') {
+      if (!authenticated) {
+        return json(route, { mensagem: 'Sessão expirada.' }, 401);
+      }
+      return json(route, {
+        id: 'user-1',
+        nome: 'Lucas Peres',
+        email: 'lucas@atona.app',
+        dataCriacao: '2026-12-01T10:00:00Z',
+      });
+    }
+
+    if (!authenticated) {
+      return json(route, { mensagem: 'Não autorizado.' }, 401);
+    }
+
+    if (path === '/movimentacoes/resumo' && method === 'GET') {
+      if (holdSummary) {
+        await summaryPromise;
+        holdSummary = false;
+      }
+      if (failSummaryCount > 0) {
+        failSummaryCount -= 1;
+        return json(route, { mensagem: 'Falha temporária no servidor.' }, 500);
+      }
+
+      const mes = url.searchParams.get('mes') ?? currentMonthIso();
+      if (options.emptySummary) {
+        const empty: MovementSummary = {
+          mes,
+          entradas: 0,
+          saidas: 0,
+          resultado: 0,
+          saldoAnterior: 0,
+          saldoAcumulado: 0,
+          quantidade: 0,
+          totalRegistros: 0,
+          ultimasMovimentacoes: [],
+        };
+        return json(route, empty);
+      }
+
+      const entradasCents = movements
+        .filter((item) => item.tipo === 'ENTRADA')
+        .reduce((sum, item) => sum + Math.round(item.valor * 100), 0);
+      const saidasCents = movements
+        .filter((item) => item.tipo === 'SAIDA')
+        .reduce((sum, item) => sum + Math.round(item.valor * 100), 0);
+      const resultadoCents = entradasCents - saidasCents;
+      const saldoAnteriorCents = 120050;
+
+      const summary: MovementSummary = {
+        mes,
+        entradas: entradasCents / 100,
+        saidas: saidasCents / 100,
+        resultado: resultadoCents / 100,
+        saldoAnterior: saldoAnteriorCents / 100,
+        saldoAcumulado: (saldoAnteriorCents + resultadoCents) / 100,
+        quantidade: movements.length,
+        totalRegistros: movements.length,
+        ultimasMovimentacoes: movements.slice(0, 5),
+      };
+      return json(route, summary);
+    }
+
+    if (path === '/movimentacoes/historico' && method === 'GET') {
+      const ref = url.searchParams.get('mes') ?? currentMonthIso();
+      const months = Number(url.searchParams.get('meses') ?? '12');
+      const [yearStr, monthStr] = ref.split('-');
+      const baseDate = new Date(Number(yearStr), Number(monthStr) - 1, 1);
+      const itens = Array.from({ length: months }, (_, idx) => {
+        const d = new Date(baseDate.getFullYear(), baseDate.getMonth() - (months - 1 - idx), 1);
+        const isLast = idx === months - 1;
+        const entradas = isLast ? 6500 : 5200 + idx * 100;
+        const saidas = isLast ? 2790.5 : 3100 + idx * 50;
+        return {
+          ano: d.getFullYear(),
+          mes: d.getMonth() + 1,
+          entradas,
+          saidas,
+          resultado: Math.round((entradas - saidas) * 100) / 100,
+        };
+      });
+      const history: MovementHistoryResponse = { referencia: ref, meses: months, itens };
+      return json(route, history);
+    }
+
+    if (path === '/movimentacoes' && method === 'GET') {
+      return json(route, movements);
+    }
+    if (path === '/movimentacoes' && method === 'POST') {
+      const body = request.postDataJSON() as CreateMovementRequest;
+      const created: Movement = {
+        id: nextId('mov'),
+        ...body,
+        dataCadastro: new Date().toISOString(),
+      };
+      movements.unshift(created);
+      return json(route, created, 201);
+    }
+    if (path.startsWith('/movimentacoes/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as CreateMovementRequest;
+      const idx = movements.findIndex((m) => m.id === id);
+      if (idx >= 0) {
+        movements[idx] = { ...movements[idx], ...body };
+        return json(route, movements[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/movimentacoes/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const idx = movements.findIndex((m) => m.id === id);
+      if (idx >= 0) movements.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/rendas' && method === 'GET') {
+      return json(route, incomes);
+    }
+    if (path === '/rendas' && method === 'POST') {
+      const body = request.postDataJSON() as IncomeRequest;
+      const created: Income = { id: nextId('inc'), ...body };
+      incomes.unshift(created);
+      return json(route, created, 201);
+    }
+    if (path.startsWith('/rendas/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as IncomeRequest;
+      const idx = incomes.findIndex((i) => i.id === id);
+      if (idx >= 0) {
+        incomes[idx] = { id, ...body };
+        return json(route, incomes[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/rendas/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const idx = incomes.findIndex((i) => i.id === id);
+      if (idx >= 0) incomes.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/gastos-recorrentes' && method === 'GET') {
+      return json(route, recurringExpenses);
+    }
+    if (path === '/gastos-recorrentes' && method === 'POST') {
+      const body = request.postDataJSON() as RecurringExpenseRequest;
+      const created: RecurringExpense = { id: nextId('exp'), ...body };
+      recurringExpenses.unshift(created);
+      return json(route, created, 201);
+    }
+    if (path.startsWith('/gastos-recorrentes/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as RecurringExpenseRequest;
+      const idx = recurringExpenses.findIndex((e) => e.id === id);
+      if (idx >= 0) {
+        recurringExpenses[idx] = { id, ...body };
+        return json(route, recurringExpenses[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/gastos-recorrentes/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const idx = recurringExpenses.findIndex((e) => e.id === id);
+      if (idx >= 0) recurringExpenses.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/dividas' && method === 'GET') {
+      return json(route, debts);
+    }
+    if (path === '/dividas' && method === 'POST') {
+      const body = request.postDataJSON() as DebtRequest;
+      const created: Debt = { id: nextId('debt'), ...body };
+      debts.unshift(created);
+      return json(route, created, 201);
+    }
+    if (path.endsWith('/pagar-parcela') && method === 'PATCH') {
+      const id = path.split('/')[2];
+      const idx = debts.findIndex((d) => d.id === id);
+      if (idx >= 0) {
+        const current = debts[idx];
+        const nextPaid =
+          current.totalParcelas !== null
+            ? Math.min(current.totalParcelas, current.parcelasPagas + 1)
+            : 1;
+        const settled = current.totalParcelas === null || nextPaid >= current.totalParcelas;
+        debts[idx] = {
+          ...current,
+          parcelasPagas: nextPaid,
+          status: settled ? 'QUITADA' : current.status,
+        };
+        return json(route, debts[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/dividas/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as DebtRequest;
+      const idx = debts.findIndex((d) => d.id === id);
+      if (idx >= 0) {
+        debts[idx] = { id, ...body };
+        return json(route, debts[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/dividas/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const idx = debts.findIndex((d) => d.id === id);
+      if (idx >= 0) debts.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/cartoes' && method === 'GET') {
+      return json(route, creditCards);
+    }
+    if (path === '/cartoes' && method === 'POST') {
+      const body = request.postDataJSON() as CreditCardRequest;
+      const created: CreditCard = { id: nextId('card'), ...body };
+      creditCards.unshift(created);
+      return json(route, created, 201);
+    }
+    if (path.startsWith('/cartoes/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as CreditCardRequest;
+      const idx = creditCards.findIndex((c) => c.id === id);
+      if (idx >= 0) {
+        creditCards[idx] = { id, ...body };
+        return json(route, creditCards[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/cartoes/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const idx = creditCards.findIndex((c) => c.id === id);
+      if (idx >= 0) creditCards.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+
+    return json(route, { mensagem: `Endpoint mock não mapeado: ${method} ${path}` }, 404);
+  });
+
+  return {
+    releaseSummary: () => {
+      holdSummary = false;
+      releaseSummaryFn?.();
+    },
+    setFailSummaryCount: (count: number) => {
+      failSummaryCount = count;
+    },
+  };
+}

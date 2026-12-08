@@ -19,7 +19,7 @@ function buildItems(count: number): MonthlyHistoryItem[] {
 }
 
 describe('MonthlyComparisonChartComponent', () => {
-  it('renderiza estados de carregamento, erro com retry e vazio sem inventar barras', async () => {
+  it('renderiza estados de carregamento, erro com retry e vazio sem inventar dados', async () => {
     await TestBed.configureTestingModule({
       imports: [MonthlyComparisonChartComponent],
     }).compileComponents();
@@ -30,7 +30,7 @@ describe('MonthlyComparisonChartComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[role="status"]')?.textContent).toContain('Carregando evolução');
-    expect(el.querySelector('svg')).toBeNull();
+    expect(el.querySelector('app-echarts-host')).toBeNull();
 
     const retrySpy = vi.fn();
     fixture.componentInstance.retryRequested.subscribe(retrySpy);
@@ -52,10 +52,10 @@ describe('MonthlyComparisonChartComponent', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('.chart-empty')?.textContent).toContain('Sem lançamentos realizados');
-    expect(el.querySelector('svg')).toBeNull();
+    expect(el.querySelector('app-echarts-host')).toBeNull();
   });
 
-  it('renderiza barras SVG finitas para 12 meses, tabela acessível e destaque negativo', async () => {
+  it('monta opção ECharts com barras e linha de resultado, chips acessíveis e tabela sr-only', async () => {
     await TestBed.configureTestingModule({
       imports: [MonthlyComparisonChartComponent],
     }).compileComponents();
@@ -67,27 +67,27 @@ describe('MonthlyComparisonChartComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const svg = el.querySelector('svg[role="group"]');
-    expect(svg).toBeTruthy();
+    expect(el.querySelector('app-echarts-host')).toBeTruthy();
 
-    const groups = el.querySelectorAll('g.month-group');
-    expect(groups).toHaveLength(12);
+    const option = fixture.componentInstance.chartOption() as {
+      series: Array<{ name: string; type: string; data: number[] }>;
+    };
+    expect(option.series).toHaveLength(3);
+    expect(option.series.map((s) => `${s.name}:${s.type}`)).toEqual([
+      'Entradas:bar',
+      'Saídas:bar',
+      'Resultado:line',
+    ]);
+    expect(option.series[0].data).toHaveLength(12);
 
-    const rects = Array.from(el.querySelectorAll('rect.bar'));
-    expect(rects).toHaveLength(24);
-    for (const rect of rects) {
-      const height = Number(rect.getAttribute('height'));
-      const y = Number(rect.getAttribute('y'));
-      expect(Number.isFinite(height)).toBe(true);
-      expect(Number.isFinite(y)).toBe(true);
-      expect(height).toBeGreaterThanOrEqual(0);
-    }
+    const chips = el.querySelectorAll('.month-chip');
+    expect(chips).toHaveLength(12);
 
     const rows = el.querySelectorAll('table.sr-only tbody tr');
     expect(rows).toHaveLength(12);
 
     // Seleciona o mês 2 (idx 1) com resultado negativo via teclado (Enter)
-    groups[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    chips[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     fixture.detectChanges();
 
     const summary = el.querySelector('.selected-month-summary');
@@ -122,6 +122,6 @@ describe('MonthlyComparisonChartComponent', () => {
 
     expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
     expect(buttons[1].getAttribute('aria-pressed')).toBe('false');
-    expect(el.querySelectorAll('g.month-group')).toHaveLength(6);
+    expect(el.querySelectorAll('.month-chip')).toHaveLength(6);
   });
 });
