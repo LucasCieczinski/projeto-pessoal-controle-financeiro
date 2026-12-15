@@ -1,18 +1,20 @@
 package peres.lucas.apifinanceira.application.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import peres.lucas.apifinanceira.application.dto.LoginDto;
+import peres.lucas.apifinanceira.domain.exception.InvalidCredentialException;
 import peres.lucas.apifinanceira.domain.model.AuthSession;
 import peres.lucas.apifinanceira.domain.model.User;
 import peres.lucas.apifinanceira.domain.port.AuthSessionRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.TelemetryPort;
+import peres.lucas.apifinanceira.domain.port.TokenProviderPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
-import peres.lucas.apifinanceira.application.dto.LoginDto;
-import peres.lucas.apifinanceira.domain.exception.InvalidCredentialException;
-import peres.lucas.apifinanceira.infrastructure.security.JwtUtil;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -27,26 +29,28 @@ import java.util.UUID;
 @Service
 public class AuthUseCase {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthUseCase.class);
+
     private final UserRepositoryPort userRepository;
     private final AuthSessionRepositoryPort sessionRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil;
+    private final TokenProviderPort tokenProvider;
     private final long sessionDurationMs;
     private final long rememberDurationMs;
     private final TelemetryPort telemetryPort;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthUseCase(UserRepositoryPort userRepository, AuthSessionRepositoryPort sessionRepository,
-                       PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
+                       PasswordEncoder passwordEncoder, TokenProviderPort tokenProvider,
                        @Value("${app.auth.refresh-session-ms}") long sessionDurationMs,
                        @Value("${app.auth.refresh-remember-ms}") long rememberDurationMs) {
-        this(userRepository, sessionRepository, passwordEncoder, jwtUtil,
+        this(userRepository, sessionRepository, passwordEncoder, tokenProvider,
                 sessionDurationMs, rememberDurationMs, TelemetryPort.noop());
     }
 
     @Autowired
     public AuthUseCase(UserRepositoryPort userRepository, AuthSessionRepositoryPort sessionRepository,
-                       PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
+                       PasswordEncoder passwordEncoder, TokenProviderPort tokenProvider,
                        @Value("${app.auth.refresh-session-ms}") long sessionDurationMs,
                        @Value("${app.auth.refresh-remember-ms}") long rememberDurationMs,
                        TelemetryPort telemetryPort) {
@@ -56,7 +60,7 @@ public class AuthUseCase {
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtUtil = jwtUtil;
+        this.tokenProvider = tokenProvider;
         this.sessionDurationMs = sessionDurationMs;
         this.rememberDurationMs = rememberDurationMs;
         this.telemetryPort = telemetryPort != null ? telemetryPort : TelemetryPort.noop();
@@ -117,7 +121,9 @@ public class AuthUseCase {
             return Optional.empty();
         }
         if (!matches(refreshToken, session.getRefreshTokenHash())) {
-            telemetryPort.recordRefresh("invalid");
+            sessionRepository.deleteById(session.getId());
+            telemetryPort.recordRefresh("reuse_detected");
+            LOGGER.warn("Reuso de refresh token detectado; sessão {} revogada", session.getId());
             return Optional.empty();
         }
 
@@ -138,10 +144,15 @@ public class AuthUseCase {
                 .ifPresent(session -> sessionRepository.deleteById(session.getId()));
     }
 
+    @Transactional
+    public long purgeExpiredSessions() {
+        return sessionRepository.deleteExpired(Instant.now());
+    }
+
     private SessionTokens tokensFor(AuthSession session, String refreshToken, long refreshMaxAgeMs) {
-        String accessToken = jwtUtil.generateToken(session.getUsuarioEmail(), session.getId());
+        String accessToken = tokenProvider.generateAccessToken(session.getUsuarioEmail(), session.getId());
         return new SessionTokens(accessToken, refreshToken, session.isPersistent(),
-                jwtUtil.getExpirationMs(), refreshMaxAgeMs);
+                tokenProvider.getAccessTokenExpirationMs(), refreshMaxAgeMs);
     }
 
     private long refreshDuration(boolean persistent) {

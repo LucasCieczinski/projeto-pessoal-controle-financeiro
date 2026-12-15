@@ -69,3 +69,13 @@ groups:
         annotations:
           summary: "Dependência de infraestrutura indisponível (PostgreSQL ou Redis)"
           description: "O exporter {{ $labels.job }} reportou dependência offline há mais de 1 minuto."
+
+      - alert: RefreshTokenReuseDetected
+        expr: sum(increase(atona_auth_refresh_total{outcome="reuse_detected"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+          service: api-financas
+        annotations:
+          summary: "Reuso de Refresh Token detectado (possível roubo de sessão)"
+          description: "Um refresh token já rotacionado foi reapresentado e a sessão foi revogada."

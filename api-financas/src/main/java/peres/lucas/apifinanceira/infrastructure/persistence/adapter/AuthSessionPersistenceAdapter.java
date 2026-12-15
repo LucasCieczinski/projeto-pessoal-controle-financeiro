@@ -55,6 +55,11 @@ public class AuthSessionPersistenceAdapter implements AuthSessionRepositoryPort 
         sessionRepository.deleteById(id);
     }
 
+    @Override
+    public long deleteExpired(Instant now) {
+        return sessionRepository.deleteExpired(now);
+    }
+
     private AuthSession toDomain(AuthSessionEntity entity) {
         return new AuthSession(
                 entity.getId(),

@@ -1,6 +1,6 @@
 package peres.lucas.apifinanceira.domain.exception;
 
-public class IncomeNotFoundException extends RuntimeException {
+public class IncomeNotFoundException extends ResourceNotFoundException {
 
     public IncomeNotFoundException() {
         super("Fonte de renda não encontrada");

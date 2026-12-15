@@ -149,7 +149,10 @@ test.describe('Jornadas financeiras completas (CRUD, filtros, drawer e a11y)', (
     await opModal.getByRole('button', { name: 'Confirmar aporte' }).click();
 
     await expect(opModal).toBeHidden();
-    await expect(page.getByText('R$ 3.000,00')).toBeVisible();
+    await expect(
+      page.getByText('Aporte de R$ 500,00 registrado em "Reserva de Emergência".'),
+    ).toBeVisible();
+    await expect(page.getByText('R$ 3.000,00', { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 

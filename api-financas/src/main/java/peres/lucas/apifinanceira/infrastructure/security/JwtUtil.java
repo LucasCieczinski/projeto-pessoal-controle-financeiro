@@ -7,6 +7,7 @@ import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.WeakKeyException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import peres.lucas.apifinanceira.domain.port.TokenProviderPort;
 
 import javax.crypto.SecretKey;
 import java.util.Base64;
@@ -15,7 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Component
-public class JwtUtil {
+public class JwtUtil implements TokenProviderPort {
 
     private final SecretKey signingKey;
     private final long expirationMs;
@@ -30,6 +31,16 @@ public class JwtUtil {
             throw new IllegalArgumentException("JWT_SECRET deve ser Base64 de pelo menos 32 bytes", e);
         }
         this.expirationMs = expirationMs;
+    }
+
+    @Override
+    public String generateAccessToken(String email, UUID sessionId) {
+        return generateToken(email, sessionId);
+    }
+
+    @Override
+    public long getAccessTokenExpirationMs() {
+        return getExpirationMs();
     }
 
     public long getExpirationMs() {
