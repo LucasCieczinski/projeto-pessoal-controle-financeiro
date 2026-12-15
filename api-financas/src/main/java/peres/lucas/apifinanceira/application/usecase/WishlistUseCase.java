@@ -1,5 +1,6 @@
 package peres.lucas.apifinanceira.application.usecase;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import peres.lucas.apifinanceira.application.dto.WishlistItemRequestDto;
@@ -8,6 +9,7 @@ import peres.lucas.apifinanceira.domain.exception.UserNotFoundException;
 import peres.lucas.apifinanceira.domain.exception.WishlistItemNotFoundException;
 import peres.lucas.apifinanceira.domain.model.User;
 import peres.lucas.apifinanceira.domain.model.WishlistItem;
+import peres.lucas.apifinanceira.domain.port.TelemetryPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.WishlistRepositoryPort;
 
@@ -19,10 +21,18 @@ public class WishlistUseCase {
 
     private final WishlistRepositoryPort wishlistRepository;
     private final UserRepositoryPort userRepository;
+    private final TelemetryPort telemetryPort;
 
     public WishlistUseCase(WishlistRepositoryPort wishlistRepository, UserRepositoryPort userRepository) {
+        this(wishlistRepository, userRepository, TelemetryPort.noop());
+    }
+
+    @Autowired
+    public WishlistUseCase(WishlistRepositoryPort wishlistRepository, UserRepositoryPort userRepository,
+                           TelemetryPort telemetryPort) {
         this.wishlistRepository = wishlistRepository;
         this.userRepository = userRepository;
+        this.telemetryPort = telemetryPort != null ? telemetryPort : TelemetryPort.noop();
     }
 
     @Transactional(readOnly = true)
@@ -45,7 +55,9 @@ public class WishlistUseCase {
                 dto.status(),
                 dto.observacao()
         );
-        return toResponse(wishlistRepository.save(item));
+        WishlistItem saved = wishlistRepository.save(item);
+        telemetryPort.recordFinancialOperation("wishlist", "create");
+        return toResponse(saved);
     }
 
     @Transactional
@@ -58,19 +70,24 @@ public class WishlistUseCase {
                 dto.status(),
                 dto.observacao()
         );
-        return toResponse(wishlistRepository.save(item));
+        WishlistItem saved = wishlistRepository.save(item);
+        telemetryPort.recordFinancialOperation("wishlist", "update");
+        return toResponse(saved);
     }
 
     @Transactional
     public WishlistItemResponseDto marcarComoComprado(UUID id, String email) {
         WishlistItem item = ownedItem(id, email);
         item.marcarComoComprado();
-        return toResponse(wishlistRepository.save(item));
+        WishlistItem saved = wishlistRepository.save(item);
+        telemetryPort.recordFinancialOperation("wishlist", "purchase");
+        return toResponse(saved);
     }
 
     @Transactional
     public void excluir(UUID id, String email) {
         wishlistRepository.delete(ownedItem(id, email));
+        telemetryPort.recordFinancialOperation("wishlist", "delete");
     }
 
     private WishlistItem ownedItem(UUID id, String email) {

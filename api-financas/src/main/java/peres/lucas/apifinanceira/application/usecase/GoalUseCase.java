@@ -1,5 +1,6 @@
 package peres.lucas.apifinanceira.application.usecase;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import peres.lucas.apifinanceira.application.dto.GoalAmountOperationRequestDto;
@@ -10,6 +11,7 @@ import peres.lucas.apifinanceira.domain.exception.UserNotFoundException;
 import peres.lucas.apifinanceira.domain.model.Goal;
 import peres.lucas.apifinanceira.domain.model.User;
 import peres.lucas.apifinanceira.domain.port.GoalRepositoryPort;
+import peres.lucas.apifinanceira.domain.port.TelemetryPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
 
 import java.util.List;
@@ -20,10 +22,18 @@ public class GoalUseCase {
 
     private final GoalRepositoryPort goalRepository;
     private final UserRepositoryPort userRepository;
+    private final TelemetryPort telemetryPort;
 
     public GoalUseCase(GoalRepositoryPort goalRepository, UserRepositoryPort userRepository) {
+        this(goalRepository, userRepository, TelemetryPort.noop());
+    }
+
+    @Autowired
+    public GoalUseCase(GoalRepositoryPort goalRepository, UserRepositoryPort userRepository,
+                       TelemetryPort telemetryPort) {
         this.goalRepository = goalRepository;
         this.userRepository = userRepository;
+        this.telemetryPort = telemetryPort != null ? telemetryPort : TelemetryPort.noop();
     }
 
     @Transactional(readOnly = true)
@@ -46,7 +56,9 @@ public class GoalUseCase {
                 dto.prazo(),
                 dto.status()
         );
-        return toResponse(goalRepository.save(goal));
+        Goal saved = goalRepository.save(goal);
+        telemetryPort.recordFinancialOperation("goal", "create");
+        return toResponse(saved);
     }
 
     @Transactional
@@ -59,26 +71,33 @@ public class GoalUseCase {
                 dto.prazo(),
                 dto.status()
         );
-        return toResponse(goalRepository.save(goal));
+        Goal saved = goalRepository.save(goal);
+        telemetryPort.recordFinancialOperation("goal", "update");
+        return toResponse(saved);
     }
 
     @Transactional
     public GoalResponseDto aportar(UUID id, GoalAmountOperationRequestDto dto, String email) {
         Goal goal = ownedGoal(id, email);
         goal.aportar(dto.valor());
-        return toResponse(goalRepository.save(goal));
+        Goal saved = goalRepository.save(goal);
+        telemetryPort.recordFinancialOperation("goal", "deposit");
+        return toResponse(saved);
     }
 
     @Transactional
     public GoalResponseDto resgatar(UUID id, GoalAmountOperationRequestDto dto, String email) {
         Goal goal = ownedGoal(id, email);
         goal.resgatar(dto.valor());
-        return toResponse(goalRepository.save(goal));
+        Goal saved = goalRepository.save(goal);
+        telemetryPort.recordFinancialOperation("goal", "withdraw");
+        return toResponse(saved);
     }
 
     @Transactional
     public void excluir(UUID id, String email) {
         goalRepository.delete(ownedGoal(id, email));
+        telemetryPort.recordFinancialOperation("goal", "delete");
     }
 
     private Goal ownedGoal(UUID id, String email) {

@@ -1,6 +1,12 @@
+server:
+  shutdown: graceful
+  forward-headers-strategy: framework
+
 spring:
   application:
     name: api-financeira
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -16,6 +22,9 @@ spring:
     baseline-version: ${FLYWAY_BASELINE_VERSION:1}
   data:
     redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       repositories:
         enabled: false
 
@@ -42,10 +51,21 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: when_authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: api-financeira
+      env: ${APP_ENV:local}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2s
   health:
     redis:
       enabled: ${REDIS_HEALTH_ENABLED:false}

@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 import peres.lucas.apifinanceira.infrastructure.config.ApiPaths;
 import peres.lucas.apifinanceira.domain.port.RateLimitPort;
+import peres.lucas.apifinanceira.domain.port.TelemetryPort;
 import peres.lucas.apifinanceira.adapter.web.exception.ErrorMessage;
 
 import java.io.IOException;
@@ -26,11 +27,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final RateLimitPort loginRateLimit;
     private final RateLimitPort authRateLimit;
     private final ObjectMapper objectMapper;
+    private final TelemetryPort telemetryPort;
 
     public RateLimitFilter(RateLimitPort loginRateLimit, RateLimitPort authRateLimit, ObjectMapper objectMapper) {
+        this(loginRateLimit, authRateLimit, objectMapper, TelemetryPort.noop());
+    }
+
+    public RateLimitFilter(RateLimitPort loginRateLimit, RateLimitPort authRateLimit,
+                           ObjectMapper objectMapper, TelemetryPort telemetryPort) {
         this.loginRateLimit = loginRateLimit;
         this.authRateLimit = authRateLimit;
         this.objectMapper = objectMapper;
+        this.telemetryPort = telemetryPort != null ? telemetryPort : TelemetryPort.noop();
     }
 
     @Override
@@ -42,15 +50,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String key = ip + ":" + uri;
 
         boolean allowed;
+        String bucket = null;
         if (ApiPaths.AUTH_LOGIN.equals(uri) || ("POST".equalsIgnoreCase(method) && ApiPaths.USERS.equals(uri))) {
+            bucket = "login";
             allowed = loginRateLimit.tryConsume(key);
         } else if (ApiPaths.AUTH_REFRESH.equals(uri)) {
+            bucket = "auth";
             allowed = authRateLimit.tryConsume(key);
         } else {
             allowed = true;
         }
 
         if (!allowed) {
+            if (bucket != null) {
+                telemetryPort.recordRateLimitBlocked(bucket);
+            }
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());

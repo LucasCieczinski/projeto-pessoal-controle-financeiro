@@ -34,6 +34,7 @@ import peres.lucas.apifinanceira.domain.port.IncomeRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.MovementRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.RateLimitPort;
 import peres.lucas.apifinanceira.domain.port.RecurringExpenseRepositoryPort;
+import peres.lucas.apifinanceira.domain.port.TelemetryPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.WishlistRepositoryPort;
 
@@ -131,6 +132,7 @@ class CleanArchitectureTest {
                 MovementRepositoryPort.class,
                 AuthSessionRepositoryPort.class,
                 RateLimitPort.class,
+                TelemetryPort.class,
                 IncomeRepositoryPort.class,
                 RecurringExpenseRepositoryPort.class,
                 DebtRepositoryPort.class,

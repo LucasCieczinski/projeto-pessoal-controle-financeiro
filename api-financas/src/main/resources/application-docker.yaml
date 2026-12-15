@@ -1,0 +1,11 @@
+# Perfil ativado dentro do container Docker (SPRING_PROFILES_ACTIVE=docker).
+# Isola endpoints de gerenciamento em porta interna não publicada no host
+# e habilita logs estruturados ECS (JSON) nativos do Spring Boot preservando MDC.
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:8081}
+
+logging:
+  structured:
+    format:
+      console: ecs

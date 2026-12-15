@@ -16,6 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -41,6 +42,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            @Value("${app.auth.cookie-secure:false}") boolean cookieSecure,
                                            @Value("${app.swagger.enabled:true}") boolean swaggerEnabled,
+                                           @Value("${server.port:8080}") int serverPort,
+                                           @Value("${management.server.port:${server.port:8080}}") int managementPort,
                                            JwtUtil jwtUtil, AuthSessionRepositoryPort sessionRepository,
                                            RateLimitFilter rateLimitFilter,
                                            JwtAuthenticationEntryPoint authenticationEntryPoint,
@@ -81,8 +84,16 @@ public class SecurityConfig {
                     }
                     auth.requestMatchers(HttpMethod.GET,
                             "/actuator/health",
+                            "/actuator/health/**",
                             "/actuator/info"
                     ).permitAll();
+
+                    RequestMatcher internalPrometheusMatcher = request ->
+                            managementPort != serverPort
+                                    && request.getLocalPort() == managementPort
+                                    && HttpMethod.GET.matches(request.getMethod())
+                                    && "/actuator/prometheus".equals(request.getRequestURI());
+                    auth.requestMatchers(internalPrometheusMatcher).permitAll();
 
                     auth.requestMatchers(HttpMethod.POST,
                                     ApiPaths.USERS,
