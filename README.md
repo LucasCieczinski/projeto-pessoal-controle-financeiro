@@ -2,8 +2,8 @@
 
 ![Status do Projeto](https://img.shields.io/badge/status-em_desenvolvimento-blue?style=for-the-badge)
 ![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
-![Angular](https://img.shields.io/badge/Angular-21-DD0031?style=for-the-badge&logo=angular&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Angular](https://img.shields.io/badge/Angular-22-DD0031?style=for-the-badge&logo=angular&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-Rate_Limit-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 
@@ -69,7 +69,7 @@ Em vez do padrão vulnerável de armazenar tokens JWT no `localStorage` do naveg
   - `CorrelationIdFilter` injetando e propagando `X-Correlation-Id` em todas as requisições HTTP e logs (`[corrId=...]`).
   - Endpoints `/actuator/health` e `/actuator/info` públicos para *health probes*, e `/actuator/metrics` protegido por autenticação (incluindo métricas de *hit/miss* do cache Caffeine).
 - **Backend (`JUnit 5` + `MockMvc` + `Mockito` + `H2`):** Testes unitários de domínio, testes de adaptadores (incluindo simulação do Redis via Mockito), validação de arquitetura (`CleanArchitectureTest`) e testes de integração de ponta a ponta dos fluxos de autenticação, CSRF, observabilidade, contrato de erros e movimentações.
-- **Frontend (`Angular 21` + `Vitest`):** Testes unitários e de integração de componentes, guardas de rota, interceptors de sessão/erro e serviços.
+- **Frontend (`Angular 22` + `Vitest` + `Playwright`):** Testes unitários e de integração de componentes, guardas de rota, interceptors de sessão/erro, serviços e suíte E2E com auditoria automática de acessibilidade (`axe-core`).
 - **Integração Contínua (`GitHub Actions`):** Pipeline em `.github/workflows/ci.yml` executando builds e suítes de teste de Backend (Java 21) e Frontend (Node 22) em paralelo a cada push/PR.
 
 ---
@@ -210,6 +210,6 @@ Após os health checks ficarem `healthy`:
 - [x] **Onda 2 — Planejamento Financeiro:** Gestão completa de fontes de renda (`/api/v1/rendas`), gastos fixos/recorrentes (`/api/v1/gastos-recorrentes`), dívidas/parcelamentos (`/api/v1/dividas`) e cartões de crédito (`/api/v1/cartoes`), além das telas `/planejamento`, `/dividas` e `/cartoes`.
 - [x] **Onda 3 — Visão Analítica, Cofrinho de Metas & Lista de Desejos:** Comparação mensal de 6/12 meses (`/api/v1/movimentacoes/historico`), gestão de metas com aportes/resgates (`/api/v1/metas` e `/metas`) e lista de desejos com prioridades (`/api/v1/desejos` e `/desejos`).
 - [x] **Trilha A — Docker & Observabilidade:** Dockerfiles multi-stage non-root, `docker-compose.yml` (PostgreSQL, Redis, API, Nginx, Exporters, Prometheus e Grafana provisionado), logs ECS JSON, métricas customizadas (`TelemetryPort`), alertas e validação no CI.
-- [ ] **Trilha B — Refino Técnico & Hardening:** Reuse Detection de Refresh Token, limpeza agendada de sessões expiradas, `TokenProviderPort` + `CleanArchitectureTest` estrito, `ResourceNotFoundException` base e Playwright E2E no CI.
+- [x] **Trilha B — Refino Técnico & Hardening:** Pré-registro de métricas em `0` e eixos duplos no Grafana, Reuse Detection de Refresh Token com revogação imediata, expurgo agendado de sessões expiradas (`@Scheduled`), `TokenProviderPort` + `CleanArchitectureTest` estrito, `ResourceNotFoundException` base e Playwright E2E no CI.
 - [ ] **Onda 4 — Motor de Recomendação de Compra:** Simulação de capacidade de compra cruzando caixa realizado, planejamento fixo, dívidas, metas e desejos.
 - [ ] **Estudos Futuros:** Exploração de integração via Open Finance e arquitetura orientada a eventos.

@@ -7,15 +7,20 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import peres.lucas.apifinanceira.application.dto.LoginDto;
+import peres.lucas.apifinanceira.domain.exception.InvalidCredentialException;
 import peres.lucas.apifinanceira.domain.model.AuthSession;
 import peres.lucas.apifinanceira.domain.model.User;
 import peres.lucas.apifinanceira.domain.port.AuthSessionRepositoryPort;
+import peres.lucas.apifinanceira.domain.port.TelemetryPort;
+import peres.lucas.apifinanceira.domain.port.TokenProviderPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
-import peres.lucas.apifinanceira.application.dto.LoginDto;
-import peres.lucas.apifinanceira.domain.exception.InvalidCredentialException;
-import peres.lucas.apifinanceira.infrastructure.security.JwtUtil;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,14 +37,15 @@ class AuthUseCaseTest {
     @Mock private UserRepositoryPort userRepository;
     @Mock private AuthSessionRepositoryPort sessionRepository;
     @Mock private PasswordEncoder passwordEncoder;
-    @Mock private JwtUtil jwtUtil;
+    @Mock private TokenProviderPort tokenProvider;
+    @Mock private TelemetryPort telemetryPort;
 
     private AuthUseCase authUseCase;
 
     @BeforeEach
     void setUp() {
-        authUseCase = new AuthUseCase(userRepository, sessionRepository, passwordEncoder, jwtUtil,
-                86400000L, 2592000000L);
+        authUseCase = new AuthUseCase(userRepository, sessionRepository, passwordEncoder, tokenProvider,
+                86400000L, 2592000000L, telemetryPort);
     }
 
     private User buildUser() {
@@ -63,8 +69,8 @@ class AuthUseCaseTest {
     void credenciaisValidasCriamSessaoComHashENaoRetornamSenha() {
         when(userRepository.findByEmail("lucas@teste.com")).thenReturn(Optional.of(buildUser()));
         when(passwordEncoder.matches("senha123", "hashBcryptSimulado")).thenReturn(true);
-        when(jwtUtil.generateToken(eq("lucas@teste.com"), any(UUID.class))).thenReturn("jwt-gerado");
-        when(jwtUtil.getExpirationMs()).thenReturn(900000L);
+        when(tokenProvider.generateAccessToken(eq("lucas@teste.com"), any(UUID.class))).thenReturn("jwt-gerado");
+        when(tokenProvider.getAccessTokenExpirationMs()).thenReturn(900000L);
 
         SessionTokens tokens = authUseCase.login(login("Lucas@Teste.com", "senha123"));
 
@@ -73,6 +79,7 @@ class AuthUseCaseTest {
         assertThat(tokens.persistent()).isFalse();
         var saved = ArgumentCaptor.forClass(AuthSession.class);
         verify(sessionRepository).save(saved.capture());
+        verify(telemetryPort).recordLogin(true);
         assertThat(saved.getValue().getRefreshTokenHash()).isNotEqualTo(tokens.refreshToken()).hasSize(64);
     }
 
@@ -83,6 +90,7 @@ class AuthUseCaseTest {
 
         assertThatThrownBy(() -> authUseCase.login(request))
                 .isInstanceOf(InvalidCredentialException.class);
+        verify(telemetryPort).recordLogin(false);
     }
 
     @Test
@@ -93,5 +101,62 @@ class AuthUseCaseTest {
 
         assertThatThrownBy(() -> authUseCase.login(request))
                 .isInstanceOf(InvalidCredentialException.class);
+        verify(telemetryPort).recordLogin(false);
+    }
+
+    @Test
+    void reusoDeRefreshTokenAposRotacaoRevogaSessaoERegistraMetrica() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        String currentToken = sessionId + ".tokenAtualValido";
+        String currentHash = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(currentToken.getBytes(StandardCharsets.UTF_8)));
+
+        AuthSession session = new AuthSession(
+                sessionId,
+                UUID.randomUUID(),
+                "lucas@teste.com",
+                currentHash,
+                Instant.now().plusSeconds(3600),
+                Instant.now().minusSeconds(60),
+                true
+        );
+        when(sessionRepository.findForUpdate(sessionId)).thenReturn(Optional.of(session));
+
+        Optional<SessionTokens> result = authUseCase.refresh(sessionId + ".tokenAntigoRoubado");
+
+        assertThat(result).isEmpty();
+        verify(sessionRepository).deleteById(sessionId);
+        verify(telemetryPort).recordRefresh("reuse_detected");
+    }
+
+    @Test
+    void refreshDeSessaoExpiradaRemoveSessaoERegistraExpired() {
+        UUID sessionId = UUID.randomUUID();
+        AuthSession expired = new AuthSession(
+                sessionId,
+                UUID.randomUUID(),
+                "lucas@teste.com",
+                "hashQualquer",
+                Instant.now().minusSeconds(10),
+                Instant.now().minusSeconds(3600),
+                false
+        );
+        when(sessionRepository.findForUpdate(sessionId)).thenReturn(Optional.of(expired));
+
+        Optional<SessionTokens> result = authUseCase.refresh(sessionId + ".qualquerToken");
+
+        assertThat(result).isEmpty();
+        verify(sessionRepository).deleteById(sessionId);
+        verify(telemetryPort).recordRefresh("expired");
+    }
+
+    @Test
+    void purgeExpiredSessionsDelegaParaRepositorio() {
+        when(sessionRepository.deleteExpired(any(Instant.class))).thenReturn(3L);
+
+        long removed = authUseCase.purgeExpiredSessions();
+
+        assertThat(removed).isEqualTo(3L);
+        verify(sessionRepository).deleteExpired(any(Instant.class));
     }
 }

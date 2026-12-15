@@ -24,5 +24,7 @@ app:
     login-window-ms: 300000
     auth-max-attempts: 1000
     auth-window-ms: 300000
+  scheduling:
+    enabled: false
   swagger:
     enabled: true

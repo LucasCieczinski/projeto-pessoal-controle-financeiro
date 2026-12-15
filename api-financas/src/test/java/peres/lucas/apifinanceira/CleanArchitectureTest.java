@@ -35,6 +35,7 @@ import peres.lucas.apifinanceira.domain.port.MovementRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.RateLimitPort;
 import peres.lucas.apifinanceira.domain.port.RecurringExpenseRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.TelemetryPort;
+import peres.lucas.apifinanceira.domain.port.TokenProviderPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.WishlistRepositoryPort;
 
@@ -133,6 +134,7 @@ class CleanArchitectureTest {
                 AuthSessionRepositoryPort.class,
                 RateLimitPort.class,
                 TelemetryPort.class,
+                TokenProviderPort.class,
                 IncomeRepositoryPort.class,
                 RecurringExpenseRepositoryPort.class,
                 DebtRepositoryPort.class,
@@ -149,7 +151,7 @@ class CleanArchitectureTest {
     }
 
     @Test
-    void servicosDeAplicacaoDependemApenasDePortsENaoDeInfraestruturaPersistencia() {
+    void servicosDeAplicacaoDependemApenasDePortsENaoDeInfraestruturaOuAdaptadores() throws IOException {
         List<Class<?>> applicationUseCases = List.of(
                 UserUseCase.class,
                 MovementUseCase.class,
@@ -162,6 +164,22 @@ class CleanArchitectureTest {
                 CreditCardUseCase.class
         );
 
+        Path useCaseDir = Path.of("src/main/java/peres/lucas/apifinanceira/application/usecase");
+        try (Stream<Path> paths = Files.walk(useCaseDir)) {
+            List<Path> useCaseFiles = paths.filter(p -> p.toString().endsWith(".java")).toList();
+            assertThat(useCaseFiles).isNotEmpty();
+
+            for (Path file : useCaseFiles) {
+                String content = Files.readString(file);
+                assertThat(content)
+                        .withFailMessage("O arquivo %s não deve importar classes de infrastructure", file.getFileName())
+                        .doesNotContain("import peres.lucas.apifinanceira.infrastructure.");
+                assertThat(content)
+                        .withFailMessage("O arquivo %s não deve importar classes de adapter", file.getFileName())
+                        .doesNotContain("import peres.lucas.apifinanceira.adapter.");
+            }
+        }
+
         for (Class<?> useCaseClass : applicationUseCases) {
             assertThat(useCaseClass.getSimpleName())
                     .withFailMessage("Casos de uso na camada application.usecase devem ter sufixo 'UseCase'")
@@ -170,9 +188,10 @@ class CleanArchitectureTest {
             for (Field field : useCaseClass.getDeclaredFields()) {
                 String typeName = field.getType().getName();
                 assertThat(typeName)
-                        .withFailMessage("O UseCase %s não deve injetar tipo de persistência JPA (%s), use a interface *Port do domínio",
+                        .withFailMessage("O UseCase %s não deve injetar tipo de infrastructure (%s), use uma *Port do domínio",
                                 useCaseClass.getSimpleName(), typeName)
-                        .doesNotStartWith("peres.lucas.apifinanceira.infrastructure.persistence.");
+                        .doesNotStartWith("peres.lucas.apifinanceira.infrastructure.")
+                        .doesNotStartWith("peres.lucas.apifinanceira.adapter.");
             }
 
             for (Constructor<?> constructor : useCaseClass.getDeclaredConstructors()) {
@@ -181,9 +200,10 @@ class CleanArchitectureTest {
                         .toList();
                 for (String paramType : paramTypes) {
                     assertThat(paramType)
-                            .withFailMessage("O construtor de %s não deve receber tipo de persistência JPA (%s), use a interface *Port do domínio",
+                            .withFailMessage("O construtor de %s não deve receber tipo de infrastructure (%s), use uma *Port do domínio",
                                     useCaseClass.getSimpleName(), paramType)
-                            .doesNotStartWith("peres.lucas.apifinanceira.infrastructure.persistence.");
+                            .doesNotStartWith("peres.lucas.apifinanceira.infrastructure.")
+                            .doesNotStartWith("peres.lucas.apifinanceira.adapter.");
                 }
             }
         }

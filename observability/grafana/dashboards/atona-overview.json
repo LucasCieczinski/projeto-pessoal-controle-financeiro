@@ -305,7 +305,20 @@
           "legendFormat": "Threads",
           "expr": "jvm_threads_live_threads{application=\"api-financeira\"}"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent" },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Threads" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "Threads" }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 18,
@@ -401,7 +414,20 @@
           "legendFormat": "Comandos/s",
           "expr": "rate(redis_commands_processed_total[5m])"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Comandos/s" },
+            "properties": [
+              { "id": "unit", "value": "ops" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "ops/s" }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

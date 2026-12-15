@@ -42,7 +42,7 @@ jobs:
       - name: Publish Backend Coverage Summary to GitHub Actions
         if: always()
         run: |
-          echo "### ☕ Backend Quality Gate (Java 21 + Spring Boot 4.1)" >> $GITHUB_STEP_SUMMARY
+          echo "### ☕ Backend Quality Gate (Java 21 + Spring Boot 4.2)" >> $GITHUB_STEP_SUMMARY
           if [ -f target/site/jacoco/jacoco.csv ]; then
             awk -F',' 'NR>1 {missed+=$8; covered+=$9} END {total=missed+covered; pct=(total>0 ? (covered/total)*100 : 0); printf "- **Cobertura de Linhas (JaCoCo):** `%.2f%%` (%d/%d linhas cobertas — Mínimo exigido: `80.00%%`)\n", pct, covered, total}' target/site/jacoco/jacoco.csv >> $GITHUB_STEP_SUMMARY
           fi
@@ -60,7 +60,7 @@ jobs:
           retention-days: 14
 
   frontend-ci:
-    name: Frontend (Angular 21 + Vitest + Bundle Build)
+    name: Frontend (Angular 22 + Vitest + Bundle Build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -89,7 +89,7 @@ jobs:
       - name: Publish Frontend Build Summary to GitHub Actions
         if: always()
         run: |
-          echo "### 🅰️ Frontend Quality Gate (Angular 21 + Vitest)" >> $GITHUB_STEP_SUMMARY
+          echo "### 🅰️ Frontend Quality Gate (Angular 22 + Vitest)" >> $GITHUB_STEP_SUMMARY
           echo "- **Suíte de Testes Unitários (Vitest):** Executada em modo Headless" >> $GITHUB_STEP_SUMMARY
           echo "- **Production Bundle:** Gerado com sucesso em \`dist/\`" >> $GITHUB_STEP_SUMMARY
 
@@ -98,6 +98,41 @@ jobs:
         with:
           name: frontend-production-dist
           path: web-financas/dist/
+          retention-days: 7
+
+  frontend-e2e:
+    name: Frontend E2E & A11y (Playwright + axe-core)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-financas
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web-financas/package-lock.json
+
+      - name: Install dependencies (Clean Install)
+        run: npm ci
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E & WCAG Accessibility Suite
+        run: npm run e2e
+
+      - name: Upload Playwright Failure Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-e2e-report
+          path: web-financas/playwright-report/
           retention-days: 7
 
   docker-ci:

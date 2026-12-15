@@ -18,4 +18,6 @@ public interface AuthSessionRepositoryPort {
     boolean existsActiveForUser(UUID id, String email, Instant now);
 
     void deleteById(UUID id);
+
+    long deleteExpired(Instant now);
 }

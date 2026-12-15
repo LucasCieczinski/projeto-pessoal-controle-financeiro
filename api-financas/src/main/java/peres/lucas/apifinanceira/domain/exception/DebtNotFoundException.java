@@ -1,6 +1,6 @@
 package peres.lucas.apifinanceira.domain.exception;
 
-public class DebtNotFoundException extends RuntimeException {
+public class DebtNotFoundException extends ResourceNotFoundException {
 
     public DebtNotFoundException() {
         super("Dívida não encontrada");
