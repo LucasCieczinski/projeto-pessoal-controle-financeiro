@@ -31,7 +31,7 @@ Todas as entregas da Onda 3 seguem integralmente:
 ### Migration `V4__create_goals.sql` (`tb_metas`)
 ```sql
 CREATE TABLE tb_metas (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY,
     usuario_id UUID NOT NULL REFERENCES tb_usuarios (id) ON DELETE CASCADE,
     nome VARCHAR(100) NOT NULL,
     valor_alvo NUMERIC(12, 2) NOT NULL,
@@ -51,7 +51,7 @@ CREATE INDEX idx_metas_usuario_status
 ### Migration `V5__create_wishlist.sql` (`tb_lista_desejos`)
 ```sql
 CREATE TABLE tb_lista_desejos (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY,
     usuario_id UUID NOT NULL REFERENCES tb_usuarios (id) ON DELETE CASCADE,
     nome VARCHAR(120) NOT NULL,
     valor_estimado NUMERIC(12, 2) NOT NULL,
@@ -104,35 +104,35 @@ CREATE INDEX idx_lista_desejos_usuario_status
 **Objetivo:** Permitir ao usuário criar metas de economia/reserva (ex.: *Reserva de Emergência*, *Viagem*), registrar aportes e resgates com regras ricas de transição de status no domínio e acompanhar o ritmo mensal necessário até o prazo.
 
 #### Checklist Backend (`api-financas`)
-- [ ] **Banco & Rotas:**
-  - [ ] Criar migration Flyway `V4__create_goals.sql` (`tb_metas`).
-  - [ ] Adicionar `public static final String GOALS = V1 + "/metas";` em `ApiPaths.java`.
-- [ ] **Camada `domain` (100% Java puro):**
-  - [ ] Criar enum `domain.model.GoalStatus` (`EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA`).
-  - [ ] Criar `domain.model.Goal` com `id`, `usuarioId` e `dataCriacao` `final`; `nome` com `.trim()` (`1..100`), `valorAlvo > 0` (`BigDecimal`), `valorAtual >= 0` (`BigDecimal`), `prazo` (`LocalDate` opcional), `status`.
-  - [ ] Implementar métodos ricos de comportamento:
+- [x] **Banco & Rotas:**
+  - [x] Criar migration Flyway `V4__create_goals.sql` (`tb_metas`).
+  - [x] Adicionar `public static final String GOALS = V1 + "/metas";` em `ApiPaths.java`.
+- [x] **Camada `domain` (100% Java puro):**
+  - [x] Criar enum `domain.model.GoalStatus` (`EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA`).
+  - [x] Criar `domain.model.Goal` com `id`, `usuarioId` e `dataCriacao` `final`; `nome` com `.trim()` (`1..100`), `valorAlvo > 0` (`BigDecimal`), `valorAtual >= 0` (`BigDecimal`), `prazo` (`LocalDate` opcional), `status`.
+  - [x] Implementar métodos ricos de comportamento:
     - `atualizarDados(...)`: atualiza metadados e promove para `CONCLUIDA` quando aplicável (se `status != CANCELADA` e `valorAtual >= valorAlvo`).
     - `aportar(BigDecimal valor)`: exige `valor > 0`, bloqueia se `status == CANCELADA`, soma ao `valorAtual` e transiciona automaticamente para `CONCLUIDA` quando `valorAtual.compareTo(valorAlvo) >= 0`.
     - `resgatar(BigDecimal valor)`: exige `valor > 0` e `valor <= valorAtual`, bloqueia se `status == CANCELADA`, subtrai de `valorAtual` e reabre para `EM_ANDAMENTO` se `valorAtual.compareTo(valorAlvo) < 0`.
-  - [ ] Criar `domain.exception.GoalNotFoundException` e `domain.port.GoalRepositoryPort` (`save`, `findByUserId`, `findByIdAndUserId`, `delete`).
-- [ ] **Camada `application`, `infrastructure` & `adapter`:**
-  - [ ] Criar `GoalRequestDto`, `GoalAmountOperationRequestDto` (`valor > 0`) e `GoalResponseDto`.
-  - [ ] Criar `GoalUseCase` (`listar`, `criar`, `atualizar`, `aportar`, `resgatar`, `excluir`), sempre resolvendo o usuário por `Principal` e consultando via `findByIdAndUserId`.
-  - [ ] Criar `GoalEntity`, `GoalJpaRepository` e `GoalPersistenceAdapter`.
-  - [ ] Criar `GoalController` (`GET`, `POST`, `PUT /{id}`, `PATCH /{id}/aportar`, `PATCH /{id}/resgatar`, `DELETE /{id}` em `/api/v1/metas`) e handler `404` em `GlobalExceptionHandler`.
-- [ ] **Testes & Governança:**
-  - [ ] Atualizar `CleanArchitectureTest` (`Goal`, `GoalStatus`, `GoalRepositoryPort`, `GoalUseCase`).
-  - [ ] Criar `GoalTest` (testando aportes, resgates, promoções/reaberturas automáticas, bloqueio em `CANCELADA`, valores inválidos).
-  - [ ] Criar `GoalFlowIntegrationTest` (`401`, `403` sem CSRF em `POST`/`PUT`/`PATCH`/`DELETE`, `400`, `404` anti-IDOR entre `ana` e `bia` em todas as rotas por ID, CRUD + aporte + resgate).
+  - [x] Criar `domain.exception.GoalNotFoundException` e `domain.port.GoalRepositoryPort` (`save`, `findByUserId`, `findByIdAndUserId`, `delete`).
+- [x] **Camada `application`, `infrastructure` & `adapter`:**
+  - [x] Criar `GoalRequestDto`, `GoalAmountOperationRequestDto` (`valor > 0`) e `GoalResponseDto`.
+  - [x] Criar `GoalUseCase` (`listar`, `criar`, `atualizar`, `aportar`, `resgatar`, `excluir`), sempre resolvendo o usuário por `Principal` e consultando via `findByIdAndUserId`.
+  - [x] Criar `GoalEntity`, `GoalJpaRepository` e `GoalPersistenceAdapter`.
+  - [x] Criar `GoalController` (`GET`, `POST`, `PUT /{id}`, `PATCH /{id}/aportar`, `PATCH /{id}/resgatar`, `DELETE /{id}` em `/api/v1/metas`) e handler `404` em `GlobalExceptionHandler`.
+- [x] **Testes & Governança:**
+  - [x] Atualizar `CleanArchitectureTest` (`Goal`, `GoalStatus`, `GoalRepositoryPort`, `GoalUseCase`).
+  - [x] Criar `GoalTest` (testando aportes, resgates, promoções/reaberturas automáticas, bloqueio em `CANCELADA`, valores inválidos).
+  - [x] Criar `GoalFlowIntegrationTest` (`401`, `403` sem CSRF em `POST`/`PUT`/`PATCH`/`DELETE`, `400`, `404` anti-IDOR entre `ana` e `bia` em todas as rotas por ID, CRUD + aporte + resgate).
 
 #### Checklist Frontend (`web-financas`)
-- [ ] Criar `core/goals/` (`goal.models.ts`, `goal.service.ts` com `ensureCsrf()` em toda mutação, `goal.service.spec.ts`).
-- [ ] Criar feature `/metas` (`features/goals/goals.component.ts`, `.html`, `.scss`, `.spec.ts`):
-  - [ ] KPIs em centavos inteiros: total acumulado nos cofrinhos, total alvo ativo e metas concluídas.
-  - [ ] Cards por meta com barra de progresso, aporte mensal sugerido quando houver `prazo`, filtro por status (`TODOS`, `EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA`), modal de aporte/resgate e CRUD completo.
-  - [ ] Usar `parseNonNegativeAmount` no campo `valorAtual` (aceitando `0,00`) e `parseAmount` em `valorAlvo` e no valor da operação de aporte/resgate.
-- [ ] Registrar rota `/metas` protegida por `authGuard` em `app.routes.ts` e adicionar navegação em `PrivateHeaderComponent` (desktop `.private-nav` e mobile `#mobile-account-menu`).
-- [ ] Validar `npm test -- --watch=false` e `npm run build`.
+- [x] Criar `core/goals/` (`goal.models.ts`, `goal.service.ts` com `ensureCsrf()` em toda mutação, `goal.service.spec.ts`).
+- [x] Criar feature `/metas` (`features/goals/goals.component.ts`, `.html`, `.scss`, `.spec.ts`):
+  - [x] KPIs em centavos inteiros: total acumulado nos cofrinhos, total alvo ativo e metas concluídas.
+  - [x] Cards por meta com barra de progresso, aporte mensal sugerido quando houver `prazo`, filtro por status (`TODOS`, `EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA`), modal de aporte/resgate e CRUD completo.
+  - [x] Usar `parseNonNegativeAmount` no campo `valorAtual` (aceitando `0,00`) e `parseAmount` em `valorAlvo` e no valor da operação de aporte/resgate.
+- [x] Registrar rota `/metas` protegida por `authGuard` em `app.routes.ts` e adicionar navegação em `PrivateHeaderComponent` (desktop `.private-nav` e mobile `#mobile-account-menu`).
+- [x] Validar `npm test -- --watch=false` e `npm run build`.
 
 ---
 
@@ -140,29 +140,29 @@ CREATE INDEX idx_lista_desejos_usuario_status
 **Objetivo:** Permitir ao usuário registrar desejos de compra com valor estimado e prioridade (`BAIXA`, `MEDIA`, `ALTA`), organizando desejos pendentes para futura avaliação do motor da Onda 4.
 
 #### Checklist Backend (`api-financas`)
-- [ ] **Banco & Rotas:**
-  - [ ] Criar migration Flyway `V5__create_wishlist.sql` (`tb_lista_desejos`).
-  - [ ] Adicionar `public static final String WISHLIST = V1 + "/desejos";` em `ApiPaths.java`.
-- [ ] **Camada `domain` (100% Java puro):**
-  - [ ] Criar enums `domain.model.WishlistPriority` (`BAIXA`, `MEDIA`, `ALTA`) e `domain.model.WishlistStatus` (`DESEJADO`, `COMPRADO`, `CANCELADO`).
-  - [ ] Criar `domain.model.WishlistItem` com `id`, `usuarioId` e `dataCriacao` `final`; `nome` com `.trim()` (`1..120`), `valorEstimado > 0` (`BigDecimal`), `prioridade`, `status`, `observacao` opcional (`trim()` se preenchida, máx. `255`), e métodos ricos `marcarComoComprado()` e `cancelar()`.
-  - [ ] Criar `domain.exception.WishlistItemNotFoundException` e `domain.port.WishlistRepositoryPort` (`save`, `findByUserId`, `findByIdAndUserId`, `delete`).
-- [ ] **Camada `application`, `infrastructure` & `adapter`:**
-  - [ ] Criar `WishlistItemRequestDto`, `WishlistItemResponseDto` e `WishlistUseCase`.
-  - [ ] Criar `WishlistItemEntity`, `WishlistItemJpaRepository` e `WishlistPersistenceAdapter`.
-  - [ ] Criar `WishlistController` (`GET`, `POST`, `PUT /{id}`, `PATCH /{id}/comprar`, `DELETE /{id}` em `/api/v1/desejos`) e handler `404` em `GlobalExceptionHandler`.
-- [ ] **Testes & Governança:**
-  - [ ] Atualizar `CleanArchitectureTest` (`WishlistItem`, `WishlistPriority`, `WishlistStatus`, `WishlistRepositoryPort`, `WishlistUseCase`).
-  - [ ] Criar `WishlistItemTest` + `WishlistFlowIntegrationTest` (`401`, `403` sem CSRF, `400`, `404` anti-IDOR entre `ana` e `bia` em `PUT`/`PATCH`/`DELETE`, CRUD completo).
+- [x] **Banco & Rotas:**
+  - [x] Criar migration Flyway `V5__create_wishlist.sql` (`tb_lista_desejos`).
+  - [x] Adicionar `public static final String WISHLIST = V1 + "/desejos";` em `ApiPaths.java`.
+- [x] **Camada `domain` (100% Java puro):**
+  - [x] Criar enums `domain.model.WishlistPriority` (`BAIXA`, `MEDIA`, `ALTA`) e `domain.model.WishlistStatus` (`DESEJADO`, `COMPRADO`, `CANCELADO`).
+  - [x] Criar `domain.model.WishlistItem` com `id`, `usuarioId` e `dataCriacao` `final`; `nome` com `.trim()` (`1..120`), `valorEstimado > 0` (`BigDecimal`), `prioridade`, `status`, `observacao` opcional (`trim()` se preenchida, máx. `255`), e métodos ricos `marcarComoComprado()` e `cancelar()`.
+  - [x] Criar `domain.exception.WishlistItemNotFoundException` e `domain.port.WishlistRepositoryPort` (`save`, `findByUserId`, `findByIdAndUserId`, `delete`).
+- [x] **Camada `application`, `infrastructure` & `adapter`:**
+  - [x] Criar `WishlistItemRequestDto`, `WishlistItemResponseDto` e `WishlistUseCase`.
+  - [x] Criar `WishlistItemEntity`, `WishlistItemJpaRepository` e `WishlistPersistenceAdapter`.
+  - [x] Criar `WishlistController` (`GET`, `POST`, `PUT /{id}`, `PATCH /{id}/comprar`, `DELETE /{id}` em `/api/v1/desejos`) e handler `404` em `GlobalExceptionHandler`.
+- [x] **Testes & Governança:**
+  - [x] Atualizar `CleanArchitectureTest` (`WishlistItem`, `WishlistPriority`, `WishlistStatus`, `WishlistRepositoryPort`, `WishlistUseCase`).
+  - [x] Criar `WishlistItemTest` + `WishlistFlowIntegrationTest` (`401`, `403` sem CSRF, `400`, `404` anti-IDOR entre `ana` e `bia` em `PUT`/`PATCH`/`DELETE`, CRUD completo).
 
 #### Checklist Frontend (`web-financas`)
-- [ ] Criar `core/wishlist/` (`wishlist.models.ts`, `wishlist.service.ts` com `ensureCsrf()`, `wishlist.service.spec.ts`).
-- [ ] Criar feature `/desejos` (`features/wishlist/wishlist.component.ts`, `.html`, `.scss`, `.spec.ts`):
-  - [ ] KPIs em centavos inteiros: total estimado em desejos pendentes (`DESEJADO`), quantidade por prioridade alta e itens já conquistados (`COMPRADO`).
-  - [ ] Filtros por status (`TODOS`, `DESEJADO`, `COMPRADO`, `CANCELADO`) e prioridade (`TODAS`, `ALTA`, `MEDIA`, `BAIXA`), ação rápida `"Marcar como comprado"`, modal de criação/edição e exclusão.
-- [ ] Registrar rota `/desejos` protegida por `authGuard` em `app.routes.ts` e adicionar navegação em `PrivateHeaderComponent`.
-- [ ] Atualizar `README.md` documentando as novas rotas da Onda 3 e marcando a Onda 3 como concluída no Roadmap.
-- [ ] Validar `npm test -- --watch=false` e `npm run build`.
+- [x] Criar `core/wishlist/` (`wishlist.models.ts`, `wishlist.service.ts` com `ensureCsrf()`, `wishlist.service.spec.ts`).
+- [x] Criar feature `/desejos` (`features/wishlist/wishlist.component.ts`, `.html`, `.scss`, `.spec.ts`):
+  - [x] KPIs em centavos inteiros: total estimado em desejos pendentes (`DESEJADO`), quantidade por prioridade alta e itens já conquistados (`COMPRADO`).
+  - [x] Filtros por status (`TODOS`, `DESEJADO`, `COMPRADO`, `CANCELADO`) e prioridade (`TODAS`, `ALTA`, `MEDIA`, `BAIXA`), ação rápida `"Marcar como comprado"`, modal de criação/edição e exclusão.
+- [x] Registrar rota `/desejos` protegida por `authGuard` em `app.routes.ts` e adicionar navegação em `PrivateHeaderComponent`.
+- [x] Atualizar `README.md` documentando as novas rotas da Onda 3 e marcando a Onda 3 como concluída no Roadmap.
+- [x] Validar `npm test -- --watch=false` e `npm run build`.
 
 ---
 

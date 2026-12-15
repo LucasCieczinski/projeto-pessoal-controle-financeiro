@@ -130,4 +130,58 @@ test.describe('Jornadas financeiras completas (CRUD, filtros, drawer e a11y)', (
     await expect(page.getByText('R$ 8.000,00')).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
+
+  test('Metas: filtros, aporte no cofrinho e verificação a11y', async ({ page }) => {
+    await installApiMock(page);
+    await page.goto('/metas');
+
+    await expect(page.getByRole('heading', { level: 1, name: /Metas financeiras/i })).toBeVisible();
+    await expect(page.getByText('Reserva de Emergência')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page, 'metas inicial');
+
+    await page.getByRole('button', { name: 'Aportar em Reserva de Emergência' }).click();
+    const opModal = page.getByRole('dialog', { name: 'Aportar no cofrinho' });
+    await expect(opModal).toBeVisible();
+    await expectNoA11yViolations(page, 'metas modal aporte');
+
+    await opModal.getByLabel('Valor do aporte').fill('500,00');
+    await opModal.getByRole('button', { name: 'Confirmar aporte' }).click();
+
+    await expect(opModal).toBeHidden();
+    await expect(page.getByText('R$ 3.000,00')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('Lista de desejos: filtros, marcar como comprado, drawer e verificação a11y', async ({
+    page,
+  }) => {
+    await installApiMock(page);
+    await page.goto('/desejos');
+
+    await expect(page.getByRole('heading', { level: 1, name: /Lista de desejos/i })).toBeVisible();
+    await expect(page.getByText('Cadeira Ergonômica')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page, 'desejos inicial');
+
+    await page.getByRole('button', { name: 'Alta', exact: true }).click();
+    await expect(page.getByText('Cadeira Ergonômica')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Marcar Cadeira Ergonômica como comprado' }).click();
+    await expect(page.getByText('"Cadeira Ergonômica" marcado como comprado!')).toBeVisible();
+
+    await page.getByRole('button', { name: /Novo desejo/i }).click();
+    const drawer = page.getByRole('dialog', { name: 'Novo desejo' });
+    await expect(drawer).toBeVisible();
+    await expectNoA11yViolations(page, 'desejos drawer aberto');
+
+    await drawer.getByLabel('O que você deseja comprar?').fill('Monitor 4K');
+    await drawer.getByLabel('Valor estimado').fill('2.400,00');
+    await drawer.getByRole('button', { name: 'Salvar desejo' }).click();
+
+    await expect(drawer).toBeHidden();
+    await page.getByRole('button', { name: 'Todas', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Monitor 4K' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
 });

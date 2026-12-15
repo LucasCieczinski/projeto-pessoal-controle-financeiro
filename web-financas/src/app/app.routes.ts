@@ -69,6 +69,20 @@ export const routes: Routes = [
           ),
         title: 'Cartões de Crédito | À Tona',
       },
+      {
+        path: 'metas',
+        loadComponent: () =>
+          import('./features/goals/goals.component').then((component) => component.GoalsComponent),
+        title: 'Metas | À Tona',
+      },
+      {
+        path: 'desejos',
+        loadComponent: () =>
+          import('./features/wishlist/wishlist.component').then(
+            (component) => component.WishlistComponent,
+          ),
+        title: 'Lista de Desejos | À Tona',
+      },
     ],
   },
   { path: '**', redirectTo: '' },

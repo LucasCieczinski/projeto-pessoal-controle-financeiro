@@ -1,0 +1,410 @@
+<div class="wishlist-page">
+  <div class="page-width">
+    @if (sessionError) {
+      <p class="page-alert" role="alert">{{ sessionError }}</p>
+    }
+
+    <section class="page-intro" aria-labelledby="wishlist-title">
+      <div class="intro-copy">
+        <p class="welcome-label">PRIORIZAÇÃO DE COMPRAS</p>
+        <h1 id="wishlist-title">Lista de desejos<span class="title-accent">.</span></h1>
+        <p class="intro-lead">
+          Registre o que deseja conquistar, organize por prioridade e evite compras por impulso.
+        </p>
+      </div>
+      <div class="intro-actions">
+        <button class="primary-action" type="button" (click)="openItemEditor()">
+          <span aria-hidden="true">+</span> Novo desejo
+        </button>
+      </div>
+    </section>
+
+    @if (successMessage) {
+      <p class="success-alert" role="status">{{ successMessage }}</p>
+    }
+
+    @if (isLoading) {
+      <section class="skeleton-shell loading-state" role="status">
+        <p class="skeleton-status">Carregando sua lista de desejos...</p>
+        <div class="skeleton-kpi-grid" aria-hidden="true">
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-bar"></span>
+          </div>
+        </div>
+      </section>
+    } @else if (loadError) {
+      <section class="state-card error-state" role="alert">
+        <span class="state-symbol" aria-hidden="true">!</span>
+        <h2>Não foi possível carregar sua lista de desejos</h2>
+        <p>{{ loadError }}</p>
+        <button type="button" class="text-action" (click)="loadItems()">
+          Tentar novamente <span aria-hidden="true">↗</span>
+        </button>
+      </section>
+    } @else {
+      <dl class="wishlist-summary" aria-label="Resumo da lista de desejos">
+        <div class="kpi-card">
+          <dt><span class="summary-dot desired" aria-hidden="true"></span> Desejos pendentes</dt>
+          <dd class="kpi-value">{{ formatMoney(totalDesiredAmount) }}</dd>
+          <dd class="kpi-hint">
+            {{ pendingItems.length }}
+            {{ pendingItems.length === 1 ? 'item aguardando decisão' : 'itens aguardando decisão' }}
+          </dd>
+        </div>
+
+        <div class="kpi-card">
+          <dt><span class="summary-dot priority" aria-hidden="true"></span> Prioridade alta</dt>
+          <dd class="kpi-value priority">
+            {{ highPriorityPendingCount }}
+            {{ highPriorityPendingCount === 1 ? 'item prioritário' : 'itens prioritários' }}
+          </dd>
+          <dd class="kpi-hint">Itens marcados com prioridade alta ainda não comprados</dd>
+        </div>
+
+        <div class="kpi-card kpi-card--purchased">
+          <dt><span class="summary-dot purchased" aria-hidden="true"></span> Já conquistados</dt>
+          <dd class="kpi-value purchased">
+            {{ purchasedCount }} {{ purchasedCount === 1 ? 'conquista' : 'conquistas' }}
+          </dd>
+          <dd class="kpi-hint">
+            Total estimado conquistado: {{ formatMoney(purchasedTotalAmount) }}
+          </dd>
+        </div>
+      </dl>
+
+      <section class="wishlist-panel" aria-labelledby="wishlist-list-title">
+        <header class="panel-header">
+          <div>
+            <h2 id="wishlist-list-title">Itens planejados</h2>
+            <p>
+              {{ filteredItems.length }}
+              {{ filteredItems.length === 1 ? 'item exibido' : 'itens exibidos' }}
+            </p>
+          </div>
+
+          <div class="filters-bar">
+            <div class="filter-tabs" role="group" aria-label="Filtrar desejos por status">
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="statusFilter() === 'TODOS'"
+                [attr.aria-pressed]="statusFilter() === 'TODOS'"
+                (click)="setStatusFilter('TODOS')"
+              >
+                Todos ({{ items.length }})
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="statusFilter() === 'DESEJADO'"
+                [attr.aria-pressed]="statusFilter() === 'DESEJADO'"
+                (click)="setStatusFilter('DESEJADO')"
+              >
+                Desejados
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="statusFilter() === 'COMPRADO'"
+                [attr.aria-pressed]="statusFilter() === 'COMPRADO'"
+                (click)="setStatusFilter('COMPRADO')"
+              >
+                Comprados
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="statusFilter() === 'CANCELADO'"
+                [attr.aria-pressed]="statusFilter() === 'CANCELADO'"
+                (click)="setStatusFilter('CANCELADO')"
+              >
+                Cancelados
+              </button>
+            </div>
+
+            <div class="filter-tabs" role="group" aria-label="Filtrar desejos por prioridade">
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="priorityFilter() === 'TODAS'"
+                [attr.aria-pressed]="priorityFilter() === 'TODAS'"
+                (click)="setPriorityFilter('TODAS')"
+              >
+                Todas
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="priorityFilter() === 'ALTA'"
+                [attr.aria-pressed]="priorityFilter() === 'ALTA'"
+                (click)="setPriorityFilter('ALTA')"
+              >
+                Alta
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="priorityFilter() === 'MEDIA'"
+                [attr.aria-pressed]="priorityFilter() === 'MEDIA'"
+                (click)="setPriorityFilter('MEDIA')"
+              >
+                Média
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                [class.active]="priorityFilter() === 'BAIXA'"
+                [attr.aria-pressed]="priorityFilter() === 'BAIXA'"
+                (click)="setPriorityFilter('BAIXA')"
+              >
+                Baixa
+              </button>
+            </div>
+          </div>
+        </header>
+
+        @if (items.length === 0) {
+          <div class="empty-panel">
+            <h3>Sua lista de desejos está vazia</h3>
+            <p>
+              Adicione compras futuras, equipamentos ou experiências para comparar prioridades antes
+              de comprometer o orçamento.
+            </p>
+            <button type="button" class="text-action" (click)="openItemEditor()">
+              Adicionar primeiro desejo
+            </button>
+          </div>
+        } @else if (filteredItems.length === 0) {
+          <div class="empty-panel">
+            <h3>Nenhum item encontrado nesta combinação</h3>
+            <p>Ajuste os filtros de status ou prioridade para visualizar os demais desejos.</p>
+            <button type="button" class="text-action" (click)="resetFilters()">
+              Limpar filtros
+            </button>
+          </div>
+        } @else {
+          <ul class="wishlist-grid" aria-label="Itens da lista de desejos">
+            @for (item of filteredItems; track item.id) {
+              <li
+                class="wish-row"
+                [class.purchased]="item.status === 'COMPRADO'"
+                [class.cancelled]="item.status === 'CANCELADO'"
+              >
+                <div class="wish-card-head">
+                  <div class="wish-badges">
+                    <span
+                      class="priority-badge"
+                      [class.high]="item.prioridade === 'ALTA'"
+                      [class.medium]="item.prioridade === 'MEDIA'"
+                      [class.low]="item.prioridade === 'BAIXA'"
+                    >
+                      {{ priorityLabel(item.prioridade) }}
+                    </span>
+                    <span
+                      class="status-badge"
+                      [class.purchased]="item.status === 'COMPRADO'"
+                      [class.cancelled]="item.status === 'CANCELADO'"
+                    >
+                      {{ statusLabel(item.status) }}
+                    </span>
+                  </div>
+                  <h3>{{ item.nome }}</h3>
+                  <strong class="wish-amount">{{ formatMoney(item.valorEstimado) }}</strong>
+                </div>
+
+                @if (item.observacao) {
+                  <p class="wish-note">{{ item.observacao }}</p>
+                }
+
+                <div class="row-actions">
+                  @if (item.status === 'DESEJADO') {
+                    <button
+                      type="button"
+                      class="buy-action"
+                      [disabled]="purchasingItemId === item.id"
+                      [attr.aria-label]="'Marcar ' + item.nome + ' como comprado'"
+                      (click)="markAsPurchased(item)"
+                    >
+                      {{ purchasingItemId === item.id ? 'Salvando...' : 'Marcar como comprado' }}
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Editar ' + item.nome"
+                    (click)="openItemEditor(item)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="delete-action"
+                    [attr.aria-label]="'Excluir ' + item.nome"
+                    (click)="requestDeleteItem(item)"
+                  >
+                    Excluir
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    <p class="page-footnote">
+      <span>À TONA / LISTA DE DESEJOS</span> Seus desejos e prioridades preparam o planejamento de
+      compras futuras sem alterar automaticamente o saldo realizado do livro-caixa.
+    </p>
+  </div>
+
+  <app-modal
+    [(open)]="itemEditorOpen"
+    variant="drawer"
+    [title]="editingItem ? 'Editar desejo' : 'Novo desejo'"
+    [description]="
+      editingItem
+        ? 'Atualize valor estimado, prioridade ou observação deste item.'
+        : 'Registre um item que você deseja adquirir e defina sua prioridade.'
+    "
+    [confirmLabel]="editingItem ? 'Salvar alterações' : 'Salvar desejo'"
+    busyLabel="Salvando..."
+    [busy]="isSavingItem"
+    submitForm="wishlist-form"
+    (closed)="itemSaveError = ''"
+  >
+    <form
+      #itemFormElement
+      id="wishlist-form"
+      [formGroup]="itemForm"
+      (ngSubmit)="saveItem()"
+      novalidate
+    >
+      <fieldset class="editor-fields" [disabled]="isSavingItem">
+        <div class="form-grid">
+          <div class="form-field full-width">
+            <label for="wish-name">O que você deseja comprar?</label>
+            <input
+              id="wish-name"
+              modalInitialFocus
+              formControlName="nome"
+              type="text"
+              maxlength="120"
+              placeholder="Ex.: Cadeira Ergonômica"
+              autocomplete="off"
+              [attr.aria-invalid]="itemFieldInvalid('nome')"
+              [attr.aria-describedby]="itemFieldInvalid('nome') ? 'wish-name-error' : null"
+            />
+            @if (itemFieldInvalid('nome')) {
+              <p class="field-error" id="wish-name-error">
+                Informe o nome do desejo (máx. 120 caracteres).
+              </p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="wish-amount">Valor estimado</label>
+            <div class="money-input">
+              <span>R$</span>
+              <input
+                id="wish-amount"
+                formControlName="valorEstimado"
+                type="text"
+                inputmode="decimal"
+                maxlength="18"
+                placeholder="0,00"
+                autocomplete="off"
+                (blur)="formatEstimatedAmountField()"
+                [attr.aria-invalid]="itemFieldInvalid('valorEstimado')"
+                [attr.aria-describedby]="
+                  itemFieldInvalid('valorEstimado') ? 'wish-amount-error' : 'wish-amount-hint'
+                "
+              />
+            </div>
+            @if (itemFieldInvalid('valorEstimado')) {
+              <p class="field-error" id="wish-amount-error">
+                Informe um valor maior que zero, como 1.899,90.
+              </p>
+            } @else {
+              <p class="field-hint" id="wish-amount-hint">Estimativa de preço.</p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="wish-priority">Prioridade</label>
+            <select id="wish-priority" formControlName="prioridade">
+              <option value="ALTA">Alta</option>
+              <option value="MEDIA">Média</option>
+              <option value="BAIXA">Baixa</option>
+            </select>
+            <p class="field-hint">Importância para você.</p>
+          </div>
+
+          <div class="form-field full-width">
+            <label for="wish-status">Status</label>
+            <select id="wish-status" formControlName="status">
+              <option value="DESEJADO">Desejado</option>
+              <option value="COMPRADO">Comprado</option>
+              <option value="CANCELADO">Cancelado</option>
+            </select>
+          </div>
+
+          <div class="form-field full-width">
+            <label for="wish-note">Observação (opcional)</label>
+            <textarea
+              id="wish-note"
+              formControlName="observacao"
+              rows="3"
+              maxlength="255"
+              placeholder="Ex.: Esperar promoção de fim de ano ou juntar reserva primeiro"
+              [attr.aria-invalid]="itemFieldInvalid('observacao')"
+              [attr.aria-describedby]="itemFieldInvalid('observacao') ? 'wish-note-error' : null"
+            ></textarea>
+            @if (itemFieldInvalid('observacao')) {
+              <p class="field-error" id="wish-note-error">
+                A observação deve ter no máximo 255 caracteres.
+              </p>
+            }
+          </div>
+        </div>
+      </fieldset>
+      @if (itemSaveError) {
+        <p class="save-error" role="alert">{{ itemSaveError }}</p>
+      }
+    </form>
+  </app-modal>
+
+  <app-modal
+    [(open)]="itemDeleteOpen"
+    title="Excluir desejo?"
+    description="Este item será removido da sua lista de desejos."
+    confirmLabel="Excluir desejo"
+    cancelLabel="Manter item"
+    tone="danger"
+    busyLabel="Excluindo..."
+    [busy]="isDeletingItem"
+    (confirmed)="deleteItem()"
+  >
+    @if (deletingItem; as item) {
+      <div class="delete-preview">
+        <p>{{ priorityLabel(item.prioridade) }} · {{ statusLabel(item.status) }}</p>
+        <h3>{{ item.nome }}</h3>
+        <strong>{{ formatMoney(item.valorEstimado) }}</strong>
+      </div>
+    }
+    @if (itemDeleteError) {
+      <p class="save-error" role="alert">{{ itemDeleteError }}</p>
+    }
+  </app-modal>
+</div>

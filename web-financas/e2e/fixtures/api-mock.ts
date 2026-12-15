@@ -2,6 +2,11 @@ import { Page, Route } from '@playwright/test';
 import { CreditCard, CreditCardRequest } from '../../src/app/core/credit-cards/credit-card.models';
 import { Debt, DebtRequest } from '../../src/app/core/debts/debt.models';
 import {
+  Goal,
+  GoalAmountOperationRequest,
+  GoalRequest,
+} from '../../src/app/core/goals/goal.models';
+import {
   CreateMovementRequest,
   Movement,
   MovementHistoryResponse,
@@ -13,6 +18,7 @@ import {
   RecurringExpense,
   RecurringExpenseRequest,
 } from '../../src/app/core/planning/planning.models';
+import { WishlistItem, WishlistItemRequest } from '../../src/app/core/wishlist/wishlist.models';
 
 export interface ApiMockOptions {
   authenticated?: boolean;
@@ -124,6 +130,52 @@ function createInitialCards(): CreditCard[] {
   ];
 }
 
+function createInitialGoals(): Goal[] {
+  return [
+    {
+      id: 'goal-1',
+      nome: 'Reserva de Emergência',
+      valorAlvo: 10000,
+      valorAtual: 2500,
+      prazo: '2027-12-31',
+      status: 'EM_ANDAMENTO',
+      dataCriacao: '2026-12-01T10:00:00Z',
+    },
+    {
+      id: 'goal-2',
+      nome: 'Notebook Novo',
+      valorAlvo: 5000,
+      valorAtual: 5000,
+      prazo: null,
+      status: 'CONCLUIDA',
+      dataCriacao: '2026-11-10T10:00:00Z',
+    },
+  ];
+}
+
+function createInitialWishlist(): WishlistItem[] {
+  return [
+    {
+      id: 'wish-1',
+      nome: 'Cadeira Ergonômica',
+      valorEstimado: 1800,
+      prioridade: 'ALTA',
+      status: 'DESEJADO',
+      observacao: 'Esperar promoção',
+      dataCriacao: '2026-12-01T10:00:00Z',
+    },
+    {
+      id: 'wish-2',
+      nome: 'Teclado Mecânico',
+      valorEstimado: 550,
+      prioridade: 'MEDIA',
+      status: 'COMPRADO',
+      observacao: null,
+      dataCriacao: '2026-11-15T10:00:00Z',
+    },
+  ];
+}
+
 function json(route: Route, body: unknown, status = 200): Promise<void> {
   return route.fulfill({
     status,
@@ -151,6 +203,8 @@ export async function installApiMock(
   const recurringExpenses = createInitialRecurringExpenses();
   const debts = createInitialDebts();
   const creditCards = createInitialCards();
+  const goals = createInitialGoals();
+  const wishlist = createInitialWishlist();
 
   let seq = 100;
   const nextId = (prefix: string) => `${prefix}-${++seq}`;
@@ -432,6 +486,116 @@ export async function installApiMock(
       const id = path.split('/')[2];
       const idx = creditCards.findIndex((c) => c.id === id);
       if (idx >= 0) creditCards.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/metas' && method === 'GET') {
+      return json(route, goals);
+    }
+    if (path === '/metas' && method === 'POST') {
+      const body = request.postDataJSON() as GoalRequest;
+      const created: Goal = {
+        id: nextId('goal'),
+        ...body,
+        status:
+          body.status !== 'CANCELADA' && body.valorAtual >= body.valorAlvo
+            ? 'CONCLUIDA'
+            : body.status,
+        dataCriacao: new Date().toISOString(),
+      };
+      goals.unshift(created);
+      return json(route, created, 201);
+    }
+    if (path.endsWith('/aportar') && method === 'PATCH') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as GoalAmountOperationRequest;
+      const idx = goals.findIndex((g) => g.id === id);
+      if (idx >= 0) {
+        const nextAmount = Math.round((goals[idx].valorAtual + body.valor) * 100) / 100;
+        goals[idx] = {
+          ...goals[idx],
+          valorAtual: nextAmount,
+          status: nextAmount >= goals[idx].valorAlvo ? 'CONCLUIDA' : goals[idx].status,
+        };
+        return json(route, goals[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.endsWith('/resgatar') && method === 'PATCH') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as GoalAmountOperationRequest;
+      const idx = goals.findIndex((g) => g.id === id);
+      if (idx >= 0) {
+        const nextAmount = Math.round((goals[idx].valorAtual - body.valor) * 100) / 100;
+        goals[idx] = {
+          ...goals[idx],
+          valorAtual: nextAmount,
+          status: nextAmount < goals[idx].valorAlvo ? 'EM_ANDAMENTO' : goals[idx].status,
+        };
+        return json(route, goals[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/metas/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as GoalRequest;
+      const idx = goals.findIndex((g) => g.id === id);
+      if (idx >= 0) {
+        goals[idx] = {
+          ...goals[idx],
+          ...body,
+          status:
+            body.status !== 'CANCELADA' && body.valorAtual >= body.valorAlvo
+              ? 'CONCLUIDA'
+              : body.status,
+        };
+        return json(route, goals[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/metas/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const idx = goals.findIndex((g) => g.id === id);
+      if (idx >= 0) goals.splice(idx, 1);
+      return route.fulfill({ status: 204 });
+    }
+
+    if (path === '/desejos' && method === 'GET') {
+      return json(route, wishlist);
+    }
+    if (path === '/desejos' && method === 'POST') {
+      const body = request.postDataJSON() as WishlistItemRequest;
+      const created: WishlistItem = {
+        id: nextId('wish'),
+        ...body,
+        dataCriacao: new Date().toISOString(),
+      };
+      wishlist.unshift(created);
+      return json(route, created, 201);
+    }
+    if (path.endsWith('/comprar') && method === 'PATCH') {
+      const id = path.split('/')[2];
+      const idx = wishlist.findIndex((w) => w.id === id);
+      if (idx >= 0) {
+        wishlist[idx] = { ...wishlist[idx], status: 'COMPRADO' };
+        return json(route, wishlist[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/desejos/') && method === 'PUT') {
+      const id = path.split('/')[2];
+      const body = request.postDataJSON() as WishlistItemRequest;
+      const idx = wishlist.findIndex((w) => w.id === id);
+      if (idx >= 0) {
+        wishlist[idx] = { ...wishlist[idx], ...body };
+        return json(route, wishlist[idx]);
+      }
+      return json(route, { mensagem: 'Não encontrado' }, 404);
+    }
+    if (path.startsWith('/desejos/') && method === 'DELETE') {
+      const id = path.split('/')[2];
+      const idx = wishlist.findIndex((w) => w.id === id);
+      if (idx >= 0) wishlist.splice(idx, 1);
       return route.fulfill({ status: 204 });
     }
 

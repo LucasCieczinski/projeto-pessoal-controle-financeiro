@@ -80,6 +80,8 @@ test.describe('Dashboard (/inicio) e navegação responsiva', () => {
         - link "Planejamento"
         - link "Dívidas"
         - link "Cartões"
+        - link "Metas"
+        - link "Desejos"
     `);
 
     const expandButton = page.getByRole('button', { name: 'Expandir navegação' });
