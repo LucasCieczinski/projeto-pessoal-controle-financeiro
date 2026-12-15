@@ -22,6 +22,7 @@ class AuthSessionMigrationTest {
                 .locations("classpath:db/migration")
                 .baselineOnMigrate(true)
                 .baselineVersion("2")
+                .target("3")
                 .load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
 

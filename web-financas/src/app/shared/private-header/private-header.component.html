@@ -122,6 +122,44 @@
       </svg>
       <span>Cartões</span>
     </a>
+    <a
+      routerLink="/metas"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      title="Metas"
+      [routerLinkActiveOptions]="{
+        paths: 'exact',
+        queryParams: 'ignored',
+        matrixParams: 'ignored',
+        fragment: 'ignored',
+      }"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" />
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2" />
+      </svg>
+      <span>Metas</span>
+    </a>
+    <a
+      routerLink="/desejos"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      title="Desejos"
+      [routerLinkActiveOptions]="{
+        paths: 'exact',
+        queryParams: 'ignored',
+        matrixParams: 'ignored',
+        fragment: 'ignored',
+      }"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 20.5s-7-4.35-7-10A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7 3.3c0 5.65-7 10-7 10Z"
+        />
+      </svg>
+      <span>Desejos</span>
+    </a>
   </nav>
 
   <div class="quick-actions">
@@ -224,6 +262,46 @@
             <path d="M3 10h18" />
           </svg>
           <span>Cartões de crédito</span>
+        </a>
+        <a
+          class="mobile-account__link"
+          routerLink="/metas"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{
+            paths: 'exact',
+            queryParams: 'ignored',
+            matrixParams: 'ignored',
+            fragment: 'ignored',
+          }"
+          (click)="closeAccountMenu()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2" />
+          </svg>
+          <span>Cofrinho de metas</span>
+        </a>
+        <a
+          class="mobile-account__link"
+          routerLink="/desejos"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{
+            paths: 'exact',
+            queryParams: 'ignored',
+            matrixParams: 'ignored',
+            fragment: 'ignored',
+          }"
+          (click)="closeAccountMenu()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 20.5s-7-4.35-7-10A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7 3.3c0 5.65-7 10-7 10Z"
+            />
+          </svg>
+          <span>Lista de desejos</span>
         </a>
       </nav>
       <div class="mobile-account__theme">

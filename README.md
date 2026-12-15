@@ -84,6 +84,7 @@ Todas as decisões estruturais de engenharia, segurança e performance do projet
 | [**ADR-002**](./docs/adr/ADR-002-seguranca-sessao-cookies-httponly-e-csrf.md) | Arquitetura de Sessão Web Segura com Cookies `HttpOnly`, Refresh Token Rotation e CSRF | Aceito |
 | [**ADR-003**](./docs/adr/ADR-003-rate-limiting-hibrido-redis-lua-e-cache-caffeine.md) | Rate Limiting Híbrido (In-Memory vs. Redis Lua Script) e Cache L1 com Caffeine | Aceito |
 | [**ADR-004**](./docs/adr/ADR-004-monolito-modular-vs-microsservicos.md) | Estratégia de Monólito Modular vs. Microsserviços e Observabilidade | Aceito |
+| [**ADR-005**](./docs/adr/ADR-005-containerizacao-docker-e-observabilidade.md) | Containerização Docker, Proxy Same-Origin e Observabilidade com Prometheus & Grafana | Aceito |
 
 ---
 
@@ -106,8 +107,9 @@ Para manter 100% de aderência arquitetural durante o desenvolvimento assistido 
 | `POST` | `/api/v1/auth/refresh` | Rotação de Refresh Token e renovação do Access Token | Cookie Refresh + CSRF + Rate Limit |
 | `POST` | `/api/v1/auth/logout` | Revogação da sessão no banco e limpeza dos cookies | Autenticado + CSRF |
 | `GET` | `/api/v1/users/me` | Retorna os dados do perfil do usuário autenticado | Autenticado (Cookie JWT) |
-| `GET` | `/api/v1/movimentacoes?ano=YYYY&mes=MM` | Lista movimentações da competência informada | Autenticado (Cookie JWT) |
-| `GET` | `/api/v1/movimentacoes/resumo?ano=YYYY&mes=MM` | Retorna entradas, saídas, saldo do mês e acumulado | Autenticado (Cookie JWT) |
+| `GET` | `/api/v1/movimentacoes?mes=YYYY-MM` | Lista movimentações da competência informada | Autenticado (Cookie JWT) |
+| `GET` | `/api/v1/movimentacoes/resumo?mes=YYYY-MM` | Retorna entradas, saídas, saldo do mês e acumulado | Autenticado (Cookie JWT) |
+| `GET` | `/api/v1/movimentacoes/historico?mes=YYYY-MM&meses=12` | Retorna série histórica comparativa de entradas, saídas e resultado | Autenticado (Cookie JWT) |
 | `POST` | `/api/v1/movimentacoes` | Registra nova entrada ou saída financeira | Autenticado + CSRF |
 | `PUT` | `/api/v1/movimentacoes/{id}` | Atualiza movimentação pertencente ao usuário | Autenticado + CSRF |
 | `DELETE` | `/api/v1/movimentacoes/{id}` | Remove movimentação pertencente ao usuário | Autenticado + CSRF |
@@ -128,8 +130,20 @@ Para manter 100% de aderência arquitetural durante o desenvolvimento assistido 
 | `POST` | `/api/v1/cartoes` | Cadastra novo cartão de crédito | Autenticado + CSRF |
 | `PUT` | `/api/v1/cartoes/{id}` | Atualiza cartão de crédito pertencente ao usuário | Autenticado + CSRF |
 | `DELETE` | `/api/v1/cartoes/{id}` | Remove cartão de crédito pertencente ao usuário | Autenticado + CSRF |
-| `GET` | `/actuator/health` | Health check da aplicação (status UP/DOWN) | Público |
+| `GET` | `/api/v1/metas` | Lista metas financeiras (cofrinhos) do usuário | Autenticado (Cookie JWT) |
+| `POST` | `/api/v1/metas` | Cadastra nova meta financeira | Autenticado + CSRF |
+| `PUT` | `/api/v1/metas/{id}` | Atualiza meta financeira pertencente ao usuário | Autenticado + CSRF |
+| `PATCH` | `/api/v1/metas/{id}/aportar` | Registra aporte na meta com promoção automática para `CONCLUIDA` | Autenticado + CSRF |
+| `PATCH` | `/api/v1/metas/{id}/resgatar` | Registra resgate na meta com validação de saldo e reabertura | Autenticado + CSRF |
+| `DELETE` | `/api/v1/metas/{id}` | Remove meta pertencente ao usuário | Autenticado + CSRF |
+| `GET` | `/api/v1/desejos` | Lista itens da lista de desejos do usuário | Autenticado (Cookie JWT) |
+| `POST` | `/api/v1/desejos` | Cadastra novo item na lista de desejos | Autenticado + CSRF |
+| `PUT` | `/api/v1/desejos/{id}` | Atualiza item da lista de desejos pertencente ao usuário | Autenticado + CSRF |
+| `PATCH` | `/api/v1/desejos/{id}/comprar` | Marca desejo como `COMPRADO` | Autenticado + CSRF |
+| `DELETE` | `/api/v1/desejos/{id}` | Remove item da lista de desejos pertencente ao usuário | Autenticado + CSRF |
+| `GET` | `/actuator/health` | Health check da aplicação (status UP/DOWN, probes `liveness`/`readiness`) | Público |
 | `GET` | `/actuator/metrics` | Métricas da JVM, HikariCP e Cache Caffeine (Micrometer) | Autenticado (Cookie JWT) |
+| `GET` | `/actuator/prometheus` | Métricas no formato OpenMetrics/Prometheus (`401` na borda; aberto na porta `8081` interna no Docker) | Porta interna `8081` (Docker) / Autenticado |
 
 ---
 
@@ -168,6 +182,24 @@ npm test -- --watch=false
 npm start
 ```
 
+### 3. Executando a Stack Completa com Docker Compose & Observabilidade
+
+Suba **PostgreSQL 16 + Redis 7 + API + Frontend Nginx + Exporters + Prometheus + Grafana** com um único comando:
+
+```bash
+# Na raiz de projeto-pessoal-controle-financeiro/
+cp .env.example .env
+docker compose up -d --build
+```
+
+Após os health checks ficarem `healthy`:
+- **Aplicação Web (`À Tona`):** `http://localhost:4200` (Nginx faz proxy same-origin de `/api/` para `api-financas:8080`)
+- **API / Swagger (localhost):** `http://localhost:8080/swagger-ui.html`
+- **Prometheus (Targets & Alertas):** `http://localhost:9090`
+- **Grafana (Dashboard pré-provisionado *À Tona*):** `http://localhost:3000` (credenciais em `.env`, padrão `admin` / `admin`)
+
+> **Segurança da Telemetria:** No perfil `docker`, o `/actuator/prometheus` roda isolado na porta interna `8081` (não exposta no host nem na rede do Nginx), sendo coletado exclusivamente pelo Prometheus na rede `internal-net`.
+
 ---
 
 ## 🗺️ Roadmap de Evolução (Ondas de Produto & Engenharia)
@@ -176,4 +208,8 @@ npm start
 - [x] **Engenharia & Arquitetura (Pré-Onda 2):** Versionamento `/api/v1`, CI/CD no GitHub Actions, refatoração completa para Clean Architecture / Hexagonal com Fitness Function, Rate Limit (In-Memory / Redis Lua), Cache L1 com Caffeine, Observabilidade (Actuator, Micrometer, Correlation ID no MDC) e documentação de decisões arquiteturais (ADRs).
 - [x] **Melhorias Desejáveis de DevSecOps:** Cobertura de testes automatizada com JaCoCo no CI (>= 80%), verificação de pacote `.jar` e auditoria automática de dependências (Dependabot).
 - [x] **Onda 2 — Planejamento Financeiro:** Gestão completa de fontes de renda (`/api/v1/rendas`), gastos fixos/recorrentes (`/api/v1/gastos-recorrentes`), dívidas/parcelamentos (`/api/v1/dividas`) e cartões de crédito (`/api/v1/cartoes`), além das telas `/planejamento`, `/dividas` e `/cartoes`.
+- [x] **Onda 3 — Visão Analítica, Cofrinho de Metas & Lista de Desejos:** Comparação mensal de 6/12 meses (`/api/v1/movimentacoes/historico`), gestão de metas com aportes/resgates (`/api/v1/metas` e `/metas`) e lista de desejos com prioridades (`/api/v1/desejos` e `/desejos`).
+- [x] **Trilha A — Docker & Observabilidade:** Dockerfiles multi-stage non-root, `docker-compose.yml` (PostgreSQL, Redis, API, Nginx, Exporters, Prometheus e Grafana provisionado), logs ECS JSON, métricas customizadas (`TelemetryPort`), alertas e validação no CI.
+- [ ] **Trilha B — Refino Técnico & Hardening:** Reuse Detection de Refresh Token, limpeza agendada de sessões expiradas, `TokenProviderPort` + `CleanArchitectureTest` estrito, `ResourceNotFoundException` base e Playwright E2E no CI.
+- [ ] **Onda 4 — Motor de Recomendação de Compra:** Simulação de capacidade de compra cruzando caixa realizado, planejamento fixo, dívidas, metas e desejos.
 - [ ] **Estudos Futuros:** Exploração de integração via Open Finance e arquitetura orientada a eventos.

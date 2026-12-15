@@ -12,12 +12,14 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import peres.lucas.apifinanceira.domain.exception.CreditCardNotFoundException;
 import peres.lucas.apifinanceira.domain.exception.DebtNotFoundException;
 import peres.lucas.apifinanceira.domain.exception.EmailAlreadyInUseException;
+import peres.lucas.apifinanceira.domain.exception.GoalNotFoundException;
 import peres.lucas.apifinanceira.domain.exception.IncomeNotFoundException;
 import peres.lucas.apifinanceira.domain.exception.InvalidCredentialException;
 import peres.lucas.apifinanceira.domain.exception.InvalidRequestException;
 import peres.lucas.apifinanceira.domain.exception.MovementNotFoundException;
 import peres.lucas.apifinanceira.domain.exception.RecurringExpenseNotFoundException;
 import peres.lucas.apifinanceira.domain.exception.UserNotFoundException;
+import peres.lucas.apifinanceira.domain.exception.WishlistItemNotFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -73,6 +75,28 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(CreditCardNotFoundException.class)
     public ResponseEntity<ErrorMessage> handleCreditCardNotFound(CreditCardNotFoundException e, HttpServletRequest request) {
+        ErrorMessage body = new ErrorMessage(
+                HttpStatus.NOT_FOUND.value(),
+                "Not Found",
+                request.getRequestURI(),
+                e.getMessage()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(GoalNotFoundException.class)
+    public ResponseEntity<ErrorMessage> handleGoalNotFound(GoalNotFoundException e, HttpServletRequest request) {
+        ErrorMessage body = new ErrorMessage(
+                HttpStatus.NOT_FOUND.value(),
+                "Not Found",
+                request.getRequestURI(),
+                e.getMessage()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(WishlistItemNotFoundException.class)
+    public ResponseEntity<ErrorMessage> handleWishlistItemNotFound(WishlistItemNotFoundException e, HttpServletRequest request) {
         ErrorMessage body = new ErrorMessage(
                 HttpStatus.NOT_FOUND.value(),
                 "Not Found",

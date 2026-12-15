@@ -17,6 +17,7 @@ import peres.lucas.apifinanceira.domain.model.MovementTotals;
 import peres.lucas.apifinanceira.domain.model.MovementType;
 import peres.lucas.apifinanceira.domain.model.User;
 import peres.lucas.apifinanceira.domain.port.MovementRepositoryPort;
+import peres.lucas.apifinanceira.domain.port.TelemetryPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
 
 import java.math.BigDecimal;
@@ -36,16 +37,27 @@ public class MovementUseCase {
 
     private final MovementRepositoryPort movementRepository;
     private final UserRepositoryPort userRepository;
+    private final TelemetryPort telemetryPort;
     private final Clock clock;
 
     @Autowired
-    public MovementUseCase(MovementRepositoryPort movementRepository, UserRepositoryPort userRepository) {
-        this(movementRepository, userRepository, Clock.systemDefaultZone());
+    public MovementUseCase(MovementRepositoryPort movementRepository,
+                           UserRepositoryPort userRepository,
+                           TelemetryPort telemetryPort) {
+        this(movementRepository, userRepository, telemetryPort, Clock.systemDefaultZone());
     }
 
     MovementUseCase(MovementRepositoryPort movementRepository, UserRepositoryPort userRepository, Clock clock) {
+        this(movementRepository, userRepository, TelemetryPort.noop(), clock);
+    }
+
+    MovementUseCase(MovementRepositoryPort movementRepository,
+                    UserRepositoryPort userRepository,
+                    TelemetryPort telemetryPort,
+                    Clock clock) {
         this.movementRepository = movementRepository;
         this.userRepository = userRepository;
+        this.telemetryPort = telemetryPort != null ? telemetryPort : TelemetryPort.noop();
         this.clock = Objects.requireNonNull(clock);
     }
 
@@ -69,7 +81,9 @@ public class MovementUseCase {
                 request.categoria(),
                 request.dataMovimentacao()
         );
-        return toResponse(movementRepository.save(movement));
+        Movement saved = movementRepository.save(movement);
+        telemetryPort.recordFinancialOperation("movement", "create");
+        return toResponse(saved);
     }
 
     @Transactional
@@ -82,12 +96,15 @@ public class MovementUseCase {
                 request.categoria(),
                 request.dataMovimentacao()
         );
-        return toResponse(movementRepository.save(movement));
+        Movement saved = movementRepository.save(movement);
+        telemetryPort.recordFinancialOperation("movement", "update");
+        return toResponse(saved);
     }
 
     @Transactional
     public void delete(String email, UUID id) {
         movementRepository.delete(ownedMovement(email, id));
+        telemetryPort.recordFinancialOperation("movement", "delete");
     }
 
     @Transactional(readOnly = true)

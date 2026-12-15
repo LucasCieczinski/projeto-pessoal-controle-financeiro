@@ -1,0 +1,521 @@
+<div class="goals-page">
+  <div class="page-width">
+    @if (sessionError) {
+      <p class="page-alert" role="alert">{{ sessionError }}</p>
+    }
+
+    <section class="page-intro" aria-labelledby="goals-title">
+      <div class="intro-copy">
+        <p class="welcome-label">COFRINHO DE METAS</p>
+        <h1 id="goals-title">Metas financeiras<span class="title-accent">.</span></h1>
+        <p class="intro-lead">
+          Organize seus objetivos de economia, acompanhe o progresso de cada reserva e registre
+          aportes ou resgates com clareza.
+        </p>
+      </div>
+      <div class="intro-actions">
+        <button class="primary-action" type="button" (click)="openGoalEditor()">
+          <span aria-hidden="true">+</span> Nova meta
+        </button>
+      </div>
+    </section>
+
+    @if (successMessage) {
+      <p class="success-alert" role="status">{{ successMessage }}</p>
+    }
+
+    @if (isLoading) {
+      <section class="skeleton-shell loading-state" role="status">
+        <p class="skeleton-status">Carregando seu cofrinho de metas...</p>
+        <div class="skeleton-kpi-grid" aria-hidden="true">
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-bar"></span>
+          </div>
+        </div>
+        <div class="skeleton-two-col" aria-hidden="true">
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--sm"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-bar"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--sm"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-bar"></span>
+          </div>
+        </div>
+      </section>
+    } @else if (loadError) {
+      <section class="state-card error-state" role="alert">
+        <span class="state-symbol" aria-hidden="true">!</span>
+        <h2>Não foi possível carregar suas metas</h2>
+        <p>{{ loadError }}</p>
+        <button type="button" class="text-action" (click)="loadGoals()">
+          Tentar novamente <span aria-hidden="true">↗</span>
+        </button>
+      </section>
+    } @else {
+      <dl class="goals-summary" aria-label="Resumo do cofrinho de metas">
+        <div class="kpi-card kpi-card--accumulated">
+          <dt><span class="summary-dot accumulated" aria-hidden="true"></span> Total acumulado</dt>
+          <dd class="kpi-value accumulated">{{ formatMoney(totalAccumulatedAmount) }}</dd>
+          <dd class="kpi-hint">Soma guardada em metas em andamento e concluídas</dd>
+        </div>
+
+        <div class="kpi-card kpi-card--target">
+          <dt><span class="summary-dot target" aria-hidden="true"></span> Alvo ativo</dt>
+          <dd class="kpi-value">{{ formatMoney(totalActiveTargetAmount) }}</dd>
+          <dd class="kpi-hint">
+            {{ inProgressCount }}
+            {{ inProgressCount === 1 ? 'meta em andamento' : 'metas em andamento' }} ·
+            {{ completedCount }} {{ completedCount === 1 ? 'concluída' : 'concluídas' }}
+          </dd>
+        </div>
+
+        <div class="kpi-card kpi-card--progress">
+          <dt>
+            <span class="summary-dot progress" aria-hidden="true"></span> Progresso das metas ativas
+          </dt>
+          <dd class="kpi-value progress">{{ overallProgressPercent }}% alcançado</dd>
+          <dd class="kpi-hint">
+            {{ formatMoney(totalActiveAccumulatedCents / 100) }} de
+            {{ formatMoney(totalActiveTargetAmount) }}
+            <span class="progress-track progress-track--kpi" aria-hidden="true">
+              <span class="progress-fill completed" [style.width.%]="overallProgressPercent"></span>
+            </span>
+          </dd>
+        </div>
+      </dl>
+
+      <section class="goals-panel" aria-labelledby="goals-list-title">
+        <header class="panel-header">
+          <div>
+            <h2 id="goals-list-title">Seus cofrinhos</h2>
+            <p>
+              {{ filteredGoals.length }}
+              {{ filteredGoals.length === 1 ? 'meta exibida' : 'metas exibidas' }}
+            </p>
+          </div>
+
+          <div class="filter-tabs" role="group" aria-label="Filtrar metas por status">
+            <button
+              type="button"
+              class="filter-tab"
+              [class.active]="statusFilter() === 'TODOS'"
+              [attr.aria-pressed]="statusFilter() === 'TODOS'"
+              (click)="setStatusFilter('TODOS')"
+            >
+              Todas ({{ goals.length }})
+            </button>
+            <button
+              type="button"
+              class="filter-tab"
+              [class.active]="statusFilter() === 'EM_ANDAMENTO'"
+              [attr.aria-pressed]="statusFilter() === 'EM_ANDAMENTO'"
+              (click)="setStatusFilter('EM_ANDAMENTO')"
+            >
+              Em andamento
+            </button>
+            <button
+              type="button"
+              class="filter-tab"
+              [class.active]="statusFilter() === 'CONCLUIDA'"
+              [attr.aria-pressed]="statusFilter() === 'CONCLUIDA'"
+              (click)="setStatusFilter('CONCLUIDA')"
+            >
+              Concluídas
+            </button>
+            <button
+              type="button"
+              class="filter-tab"
+              [class.active]="statusFilter() === 'CANCELADA'"
+              [attr.aria-pressed]="statusFilter() === 'CANCELADA'"
+              (click)="setStatusFilter('CANCELADA')"
+            >
+              Canceladas
+            </button>
+          </div>
+        </header>
+
+        @if (goals.length === 0) {
+          <div class="empty-panel">
+            <h3>Nenhuma meta cadastrada ainda</h3>
+            <p>
+              Crie seu primeiro cofrinho para acompanhar reserva de emergência, viagens ou objetivos
+              de médio prazo.
+            </p>
+            <button type="button" class="text-action" (click)="openGoalEditor()">
+              Criar primeira meta
+            </button>
+          </div>
+        } @else if (filteredGoals.length === 0) {
+          <div class="empty-panel">
+            <h3>Nenhuma meta encontrada neste filtro</h3>
+            <p>Altere o filtro acima para visualizar as demais metas cadastradas.</p>
+            <button type="button" class="text-action" (click)="setStatusFilter('TODOS')">
+              Ver todas as metas
+            </button>
+          </div>
+        } @else {
+          <ul class="goal-list" aria-label="Lista de metas financeiras">
+            @for (goal of filteredGoals; track goal.id) {
+              <li
+                class="goal-row"
+                [class.completed]="goal.status === 'CONCLUIDA'"
+                [class.cancelled]="goal.status === 'CANCELADA'"
+              >
+                <div class="goal-card-head">
+                  <div class="goal-title-row">
+                    <h3>{{ goal.nome }}</h3>
+                    <span
+                      class="status-badge"
+                      [class.in-progress]="goal.status === 'EM_ANDAMENTO'"
+                      [class.completed]="goal.status === 'CONCLUIDA'"
+                      [class.cancelled]="goal.status === 'CANCELADA'"
+                    >
+                      {{ statusLabel(goal.status) }}
+                    </span>
+                  </div>
+                  <div class="goal-amounts">
+                    <strong class="goal-current">{{ formatMoney(goal.valorAtual) }}</strong>
+                    <span class="goal-target">de {{ formatMoney(goal.valorAlvo) }}</span>
+                  </div>
+                </div>
+
+                @if (goal.prazo || remainingAmount(goal) > 0) {
+                  <div class="goal-projection">
+                    <span>
+                      @if (remainingAmount(goal) > 0) {
+                        Falta: <strong>{{ formatMoney(remainingAmount(goal)) }}</strong>
+                      } @else {
+                        Objetivo atingido!
+                      }
+                    </span>
+
+                    @if (goal.prazo) {
+                      <span [class.deadline-overdue]="isDeadlineOverdue(goal)">
+                        @if (isDeadlineOverdue(goal)) {
+                          Prazo vencido ({{ formatDeadline(goal.prazo) }})
+                        } @else {
+                          Prazo: {{ formatDeadline(goal.prazo) }}
+                        }
+                      </span>
+                    }
+
+                    @if (suggestedMonthlyDeposit(goal); as monthly) {
+                      <span class="suggested-deposit">
+                        Sugestão: <strong>{{ formatMoney(monthly) }}/mês</strong>
+                      </span>
+                    }
+                  </div>
+                }
+
+                <div class="progress-block">
+                  <div class="progress-meta">
+                    <span>Progresso acumulado</span>
+                    <strong>{{ goalProgressPercent(goal) }}%</strong>
+                  </div>
+                  <div
+                    class="progress-track"
+                    role="progressbar"
+                    [attr.aria-label]="'Progresso de ' + goal.nome"
+                    [attr.aria-valuenow]="goalProgressPercent(goal)"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
+                    <span
+                      class="progress-fill"
+                      [class.completed]="goal.status === 'CONCLUIDA'"
+                      [class.cancelled]="goal.status === 'CANCELADA'"
+                      [style.width.%]="goalProgressPercent(goal)"
+                    ></span>
+                  </div>
+                </div>
+
+                <div class="row-actions">
+                  @if (goal.status !== 'CANCELADA') {
+                    <button
+                      type="button"
+                      class="deposit-action"
+                      [attr.aria-label]="'Aportar em ' + goal.nome"
+                      (click)="openOperationModal(goal, 'deposit')"
+                    >
+                      Aportar
+                    </button>
+                    @if (goal.valorAtual > 0) {
+                      <button
+                        type="button"
+                        class="withdraw-action"
+                        [attr.aria-label]="'Resgatar de ' + goal.nome"
+                        (click)="openOperationModal(goal, 'withdraw')"
+                      >
+                        Resgatar
+                      </button>
+                    }
+                  }
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Editar ' + goal.nome"
+                    (click)="openGoalEditor(goal)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="delete-action"
+                    [attr.aria-label]="'Excluir ' + goal.nome"
+                    (click)="requestDeleteGoal(goal)"
+                  >
+                    Excluir
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    <p class="page-footnote">
+      <span>À TONA / COFRINHO DE METAS</span> O acompanhamento de metas organiza suas reservas e não
+      altera automaticamente o saldo realizado do livro-caixa.
+    </p>
+  </div>
+
+  <app-modal
+    [(open)]="goalEditorOpen"
+    variant="drawer"
+    [title]="editingGoal ? 'Editar meta' : 'Nova meta'"
+    [description]="
+      editingGoal
+        ? 'Atualize os valores, o prazo ou a situação desta meta.'
+        : 'Defina um objetivo de economia e acompanhe cada aporte até a conclusão.'
+    "
+    [confirmLabel]="editingGoal ? 'Salvar alterações' : 'Criar meta'"
+    busyLabel="Salvando..."
+    [busy]="isSavingGoal"
+    submitForm="goal-form"
+    (closed)="goalSaveError = ''"
+  >
+    <form #goalFormElement id="goal-form" [formGroup]="goalForm" (ngSubmit)="saveGoal()" novalidate>
+      <fieldset class="editor-fields" [disabled]="isSavingGoal">
+        <div class="form-grid">
+          <div class="form-field full-width">
+            <label for="goal-name">Nome da meta</label>
+            <input
+              id="goal-name"
+              modalInitialFocus
+              formControlName="nome"
+              type="text"
+              maxlength="100"
+              placeholder="Ex.: Reserva de Emergência"
+              autocomplete="off"
+              [attr.aria-invalid]="goalFieldInvalid('nome')"
+              [attr.aria-describedby]="goalFieldInvalid('nome') ? 'goal-name-error' : null"
+            />
+            @if (goalFieldInvalid('nome')) {
+              <p class="field-error" id="goal-name-error">
+                Informe o nome da meta (máx. 100 caracteres).
+              </p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="goal-target">Valor alvo</label>
+            <div class="money-input">
+              <span>R$</span>
+              <input
+                id="goal-target"
+                formControlName="valorAlvo"
+                type="text"
+                inputmode="decimal"
+                maxlength="18"
+                placeholder="0,00"
+                autocomplete="off"
+                (blur)="formatGoalTargetField()"
+                [attr.aria-invalid]="goalFieldInvalid('valorAlvo')"
+                [attr.aria-describedby]="
+                  goalFieldInvalid('valorAlvo') ? 'goal-target-error' : 'goal-target-hint'
+                "
+              />
+            </div>
+            @if (goalFieldInvalid('valorAlvo')) {
+              <p class="field-error" id="goal-target-error">
+                Informe um valor maior que zero, como 5.000,00.
+              </p>
+            } @else {
+              <p class="field-hint" id="goal-target-hint">Quanto deseja juntar no total.</p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="goal-current">Valor atual</label>
+            <div class="money-input">
+              <span>R$</span>
+              <input
+                id="goal-current"
+                formControlName="valorAtual"
+                type="text"
+                inputmode="decimal"
+                maxlength="18"
+                placeholder="0,00"
+                autocomplete="off"
+                (blur)="formatGoalCurrentField()"
+                [attr.aria-invalid]="goalFieldInvalid('valorAtual')"
+                [attr.aria-describedby]="
+                  goalFieldInvalid('valorAtual') ? 'goal-current-error' : 'goal-current-hint'
+                "
+              />
+            </div>
+            @if (goalFieldInvalid('valorAtual')) {
+              <p class="field-error" id="goal-current-error">
+                Informe um valor maior ou igual a zero (ex.: 0,00).
+              </p>
+            } @else {
+              <p class="field-hint" id="goal-current-hint">Pode começar com 0,00.</p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="goal-deadline">Prazo (opcional)</label>
+            <input
+              id="goal-deadline"
+              formControlName="prazo"
+              type="date"
+              [attr.aria-invalid]="goalFieldInvalid('prazo')"
+              [attr.aria-describedby]="
+                goalFieldInvalid('prazo') ? 'goal-deadline-error' : 'goal-deadline-hint'
+              "
+            />
+            @if (goalFieldInvalid('prazo')) {
+              <p class="field-error" id="goal-deadline-error">Informe uma data válida.</p>
+            } @else {
+              <p class="field-hint" id="goal-deadline-hint">Usado para sugerir aporte mensal.</p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="goal-status">Status</label>
+            <select id="goal-status" formControlName="status">
+              <option value="EM_ANDAMENTO">Em andamento</option>
+              <option value="CONCLUIDA">Concluída</option>
+              <option value="CANCELADA">Cancelada</option>
+            </select>
+            <p class="field-hint">Situação atual da meta.</p>
+          </div>
+        </div>
+      </fieldset>
+      @if (goalSaveError) {
+        <p class="save-error" role="alert">{{ goalSaveError }}</p>
+      }
+    </form>
+  </app-modal>
+
+  <app-modal
+    [(open)]="goalOperationOpen"
+    [title]="operationMode === 'deposit' ? 'Aportar no cofrinho' : 'Resgatar do cofrinho'"
+    [description]="
+      operatingGoal
+        ? operationMode === 'deposit'
+          ? 'Adicione um valor guardado à meta ' + operatingGoal.nome + '.'
+          : 'Retire um valor da meta ' +
+            operatingGoal.nome +
+            ' (disponível: ' +
+            formatMoney(operatingGoal.valorAtual) +
+            ').'
+        : ''
+    "
+    [confirmLabel]="operationMode === 'deposit' ? 'Confirmar aporte' : 'Confirmar resgate'"
+    busyLabel="Registrando..."
+    [busy]="isSubmittingOperation"
+    submitForm="goal-operation-form"
+    (closed)="operationError = ''"
+  >
+    <form
+      #operationFormElement
+      id="goal-operation-form"
+      [formGroup]="operationForm"
+      (ngSubmit)="submitOperation()"
+      novalidate
+    >
+      <fieldset class="editor-fields" [disabled]="isSubmittingOperation">
+        <div class="form-field">
+          <label for="goal-operation-amount">
+            {{ operationMode === 'deposit' ? 'Valor do aporte' : 'Valor do resgate' }}
+          </label>
+          <div class="money-input">
+            <span>R$</span>
+            <input
+              id="goal-operation-amount"
+              modalInitialFocus
+              formControlName="valor"
+              type="text"
+              inputmode="decimal"
+              maxlength="18"
+              placeholder="0,00"
+              autocomplete="off"
+              (blur)="formatOperationAmountField()"
+              [attr.aria-invalid]="operationFieldInvalid()"
+              [attr.aria-describedby]="
+                operationFieldInvalid() ? 'goal-operation-error' : 'goal-operation-hint'
+              "
+            />
+          </div>
+          @if (operationFieldInvalid()) {
+            <p class="field-error" id="goal-operation-error">
+              @if (operationForm.controls.valor.hasError('exceedsBalance')) {
+                O resgate não pode exceder o saldo acumulado ({{
+                  operatingGoal ? formatMoney(operatingGoal.valorAtual) : 'R$ 0,00'
+                }}).
+              } @else {
+                Informe um valor maior que zero.
+              }
+            </p>
+          } @else if (operatingGoal) {
+            <p class="field-hint" id="goal-operation-hint">
+              Saldo atual na meta: {{ formatMoney(operatingGoal.valorAtual) }}.
+            </p>
+          }
+        </div>
+      </fieldset>
+      @if (operationError) {
+        <p class="save-error" role="alert">{{ operationError }}</p>
+      }
+    </form>
+  </app-modal>
+
+  <app-modal
+    [(open)]="goalDeleteOpen"
+    title="Excluir meta?"
+    description="Este cofrinho será removido permanentemente. Seu histórico do livro-caixa não será afetado."
+    confirmLabel="Excluir meta"
+    cancelLabel="Manter meta"
+    tone="danger"
+    busyLabel="Excluindo..."
+    [busy]="isDeletingGoal"
+    (confirmed)="deleteGoal()"
+  >
+    @if (deletingGoal; as goal) {
+      <div class="delete-preview">
+        <p>{{ statusLabel(goal.status) }} · {{ goalProgressPercent(goal) }}% concluído</p>
+        <h3>{{ goal.nome }}</h3>
+        <strong>{{ formatMoney(goal.valorAtual) }} / {{ formatMoney(goal.valorAlvo) }}</strong>
+      </div>
+    }
+    @if (goalDeleteError) {
+      <p class="save-error" role="alert">{{ goalDeleteError }}</p>
+    }
+  </app-modal>
+</div>

@@ -14,6 +14,8 @@ describe('PrivateHeaderComponent', () => {
         provideRouter([
           { path: 'dividas', component: DummyRouteComponent },
           { path: 'cartoes', component: DummyRouteComponent },
+          { path: 'metas', component: DummyRouteComponent },
+          { path: 'desejos', component: DummyRouteComponent },
         ]),
       ],
     }).compileComponents();
@@ -51,6 +53,8 @@ describe('PrivateHeaderComponent', () => {
       'Planejamento',
       'Dívidas',
       'Cartões',
+      'Metas',
+      'Desejos',
     ]);
     expect(page.querySelector('.quick-action')?.getAttribute('title')).toBe('Nova movimentação');
     expect(page.querySelector('.account-area .logout')?.getAttribute('title')).toBe(
@@ -63,7 +67,7 @@ describe('PrivateHeaderComponent', () => {
     expect(button.getAttribute('title')).toBe('Recolher navegação');
   });
 
-  it('expõe os 5 destinos principais na navegação desktop e atalho rápido', async () => {
+  it('expõe os 7 destinos principais na navegação desktop e atalho rápido', async () => {
     const fixture = await createFixture();
     const page = fixture.nativeElement as HTMLElement;
 
@@ -74,8 +78,12 @@ describe('PrivateHeaderComponent', () => {
       '/planejamento',
       '/dividas',
       '/cartoes',
+      '/metas',
+      '/desejos',
     ]);
     expect(navLinks[4].textContent).toContain('Cartões');
+    expect(navLinks[5].textContent).toContain('Metas');
+    expect(navLinks[6].textContent).toContain('Desejos');
 
     const quickAction = page.querySelector<HTMLAnchorElement>('.quick-action');
     expect(quickAction?.getAttribute('href')).toBe('/movimentacoes?novo=1');
@@ -125,8 +133,12 @@ describe('PrivateHeaderComponent', () => {
 
     const debtShortcut = sheet!.querySelector<HTMLAnchorElement>('a[href="/dividas"]');
     const cardsShortcut = sheet!.querySelector<HTMLAnchorElement>('a[href="/cartoes"]');
+    const goalsShortcut = sheet!.querySelector<HTMLAnchorElement>('a[href="/metas"]');
+    const wishlistShortcut = sheet!.querySelector<HTMLAnchorElement>('a[href="/desejos"]');
     expect(debtShortcut).toBeTruthy();
     expect(cardsShortcut).toBeTruthy();
+    expect(goalsShortcut).toBeTruthy();
+    expect(wishlistShortcut).toBeTruthy();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();

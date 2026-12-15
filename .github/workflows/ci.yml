@@ -99,3 +99,44 @@ jobs:
           name: frontend-production-dist
           path: web-financas/dist/
           retention-days: 7
+
+  docker-ci:
+    name: Docker & Observability (Compose, Promtool & Image Builds)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate Docker Compose configuration
+        run: docker compose --env-file .env.example config -q
+
+      - name: Validate Prometheus config and alert rules
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 check rules /etc/prometheus/alerts.yml
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Backend Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./api-financas
+          push: false
+          tags: atona/api-financas:ci
+          cache-from: type=gha,scope=api-financas
+          cache-to: type=gha,mode=max,scope=api-financas
+
+      - name: Build Frontend Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./web-financas
+          push: false
+          tags: atona/web-financas:ci
+          cache-from: type=gha,scope=web-financas
+          cache-to: type=gha,mode=max,scope=web-financas

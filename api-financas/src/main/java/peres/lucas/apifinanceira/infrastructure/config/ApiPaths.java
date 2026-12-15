@@ -22,6 +22,8 @@ public final class ApiPaths {
     public static final String RECURRING_EXPENSES = V1 + "/gastos-recorrentes";
     public static final String DEBTS = V1 + "/dividas";
     public static final String CREDIT_CARDS = V1 + "/cartoes";
+    public static final String GOALS = V1 + "/metas";
+    public static final String WISHLIST = V1 + "/desejos";
 
     private ApiPaths() {
         // Classe utilitária de constantes

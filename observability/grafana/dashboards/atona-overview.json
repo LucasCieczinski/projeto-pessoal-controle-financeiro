@@ -1,0 +1,407 @@
+{
+  "uid": "atona-overview",
+  "title": "À Tona — Visão Operacional, Segurança & Infra",
+  "tags": ["atona", "spring-boot", "prometheus", "observability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "1. HTTP RED (Rate, Errors, Duration)",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Status API",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(up{job=\"api-financas\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Requisições / s (RPS)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"api-financeira\"}[5m])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "decimals": 2
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Taxa de Erros 5xx",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(http_server_requests_seconds_count{application=\"api-financeira\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"api-financeira\"}[5m])), 0.001)) * 100 or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Latência HTTP (p50 / p95 / p99)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "p50",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"api-financeira\"}[5m])))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"api-financeira\"}[5m])))"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "p99",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"api-financeira\"}[5m])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Tráfego HTTP por Status",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{status}}",
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{application=\"api-financeira\"}[5m]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "2. Segurança & Operações de Domínio",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Autenticação (Logins & Refresh)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "login {{outcome}}",
+          "expr": "sum by (outcome) (increase(atona_auth_login_total[5m]))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "refresh {{outcome}}",
+          "expr": "sum by (outcome) (increase(atona_auth_refresh_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Bloqueios de Rate Limit (HTTP 429)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "bucket {{bucket}}",
+          "expr": "sum by (bucket) (increase(atona_rate_limit_blocked_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Operações Financeiras por Domínio",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{domain}}.{{action}}",
+          "expr": "sum by (domain, action) (increase(atona_financial_operations_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "3. Cache Caffeine & Pool HikariCP",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 17 }
+    },
+    {
+      "id": 12,
+      "type": "gauge",
+      "title": "Cache Hit Ratio (usersByEmail)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 18 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(cache_gets_total{cache=\"usersByEmail\",result=\"hit\"}[5m])) / clamp_min(sum(rate(cache_gets_total{cache=\"usersByEmail\"}[5m])), 0.001)) * 100 or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 50 },
+              { "color": "green", "value": 80 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "HikariCP — Conexões",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 9, "x": 6, "y": 18 },
+      "targets": [
+        { "refId": "A", "legendFormat": "Ativas", "expr": "hikaricp_connections_active{application=\"api-financeira\"}" },
+        { "refId": "B", "legendFormat": "Ociosas", "expr": "hikaricp_connections_idle{application=\"api-financeira\"}" },
+        { "refId": "C", "legendFormat": "Pendentes", "expr": "hikaricp_connections_pending{application=\"api-financeira\"}" }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "HikariCP — Tempo Médio de Aquisição",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 9, "x": 15, "y": 18 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "acquire avg",
+          "expr": "rate(hikaricp_connections_acquire_seconds_sum{application=\"api-financeira\"}[5m]) / clamp_min(rate(hikaricp_connections_acquire_seconds_count{application=\"api-financeira\"}[5m]), 0.001)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "4. JVM Runtime",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "JVM Heap Memory",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 25 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Used",
+          "expr": "sum(jvm_memory_used_bytes{application=\"api-financeira\",area=\"heap\"})"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Max",
+          "expr": "sum(jvm_memory_max_bytes{application=\"api-financeira\",area=\"heap\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "CPU do Processo & Threads Ativas",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 25 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "CPU %",
+          "expr": "process_cpu_usage{application=\"api-financeira\"} * 100"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Threads",
+          "expr": "jvm_threads_live_threads{application=\"api-financeira\"}"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Pausas de Garbage Collection (s/s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 25 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{gc}}",
+          "expr": "sum by (gc) (rate(jvm_gc_pause_seconds_sum{application=\"api-financeira\"}[5m]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "s" }
+      }
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "5. Infraestrutura (PostgreSQL & Redis Exporters)",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 31 }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "PostgreSQL UP",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 32 },
+      "targets": [
+        { "refId": "A", "expr": "max(pg_up)" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Redis UP",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 4, "x": 4, "y": 32 },
+      "targets": [
+        { "refId": "A", "expr": "max(redis_up)" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "PostgreSQL — Conexões & Transações",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 8, "x": 8, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Conexões ativas",
+          "expr": "sum(pg_stat_activity_count)"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Commits/s",
+          "expr": "sum(rate(pg_stat_database_xact_commit[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Redis — Memória & Comandos/s",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 8, "x": 16, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Memória usada (bytes)",
+          "expr": "redis_memory_used_bytes"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Comandos/s",
+          "expr": "rate(redis_commands_processed_total[5m])"
+        }
+      ]
+    }
+  ]
+}
