@@ -19,7 +19,7 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiError } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
@@ -46,7 +46,7 @@ const amountValidator: ValidatorFn = (control: AbstractControl): ValidationError
 
 @Component({
   selector: 'app-wishlist',
-  imports: [ReactiveFormsModule, ModalComponent],
+  imports: [ReactiveFormsModule, ModalComponent, RouterLink],
   templateUrl: './wishlist.component.html',
   styleUrl: './wishlist.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

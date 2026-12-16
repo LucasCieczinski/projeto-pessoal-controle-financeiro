@@ -294,25 +294,25 @@ Simula uma compra específica (livre ou vinculada a um `desejoId` da lista do us
 
 ### Sprint 4.2 — Frontend `/simulador`, Integração `/desejos`, E2E & A11y (`web-financas`)
 #### Checklist Frontend & Documentação Final
-- [ ] **Camada `core/recommendations/`:**
-  - [ ] Criar `recommendation.models.ts` e `recommendation.service.ts` (`getOverview()`, `simulate(request)` encadeando `this.authService.ensureCsrf()`).
-  - [ ] Criar `recommendation.service.spec.ts` cobrindo `GET /panorama`, `POST /simular` com `ensureCsrf()` e tratamento de erros.
-- [ ] **Feature `/simulador` (`features/simulator/`):**
-  - [ ] Criar `SimulatorComponent` (`Standalone`, `OnPush`, Signals, `NonNullableFormBuilder`, `parseAmount` em centavos inteiros, normalização de `NumberValueAccessor` em parcelas).
-  - [ ] Seção 1 — **Panorama de capacidade hoje:** KPIs (`Caixa livre`, `Margem mensal`, `Comprometimento`, `Reservado em metas`) + banners acionáveis quando houver dívida atrasada ou ausência de planejamento fixo.
-  - [ ] Seção 2 — **Simulador interativo:** alternância entre compra livre ou desejo da lista, pagamento (`À vista`, `Parcelado`, `Cartão de crédito`), parcelas (`1..48`), cartão opcional, checkbox *"Considerar saldo das metas"* e suporte a query param `?desejoId=<id>` vindo de `/desejos`.
-  - [ ] Seção 3 — **Resultado explicável:** banner de veredito com tokens semânticos OKLCH de [`DESIGN.md`](../web-financas/DESIGN.md), score, tabela **Antes × Depois** (`tabular-nums`), motivos detalhados, cards de cenários alternativos e sugestão do melhor cartão/dia.
-  - [ ] **Atalho "Salvar como desejo":** exibido quando uma simulação **livre** (sem `desejoId`) retornar `AGUARDAR` ou `COMPRAR_COM_CAUTELA`, criando o item via `WishlistService.create(...)` (`POST /api/v1/desejos` com `ensureCsrf()`) e dando feedback de confirmação ao usuário.
-  - [ ] Seção 4 — **Prontidão dos desejos:** cards dos itens `DESEJADO` com veredito sugerido e botão *"Simular este item"*.
-  - [ ] Criar `simulator.component.spec.ts` (Vitest) cobrindo estados `loading`/`error`/`empty`, simulação livre vs. desejo, validação `new Event('input')` em parcelas, atalho *"Salvar como desejo"* e erros HTTP (`400`/`401`/`404`).
-- [ ] **Integração `/desejos` & Navegação:**
-  - [ ] Adicionar botão rápido **"Simular compra"** nos itens `DESEJADO` em [`wishlist.component.html`](../web-financas/src/app/features/wishlist/wishlist.component.html) navegando para `/simulador?desejoId=<id>`, e atualizar `wishlist.component.spec.ts`.
-  - [ ] Registrar rota lazy-loaded `/simulador` com `authGuard` em [`app.routes.ts`](../web-financas/src/app/app.routes.ts).
-  - [ ] Adicionar link `Simulador` na sidebar desktop e em `#mobile-account-menu` (mantendo os 5 slots da `.bottom-nav`) em [`private-header.component.html`](../web-financas/src/app/shared/private-header/private-header.component.html) e atualizar `private-header.component.spec.ts`.
+- [x] **Camada `core/recommendations/`:**
+  - [x] Criar `recommendation.models.ts` e `recommendation.service.ts` (`getOverview()`, `simulate(request)` encadeando `this.authService.ensureCsrf()`).
+  - [x] Criar `recommendation.service.spec.ts` cobrindo `GET /panorama`, `POST /simular` com `ensureCsrf()` e tratamento de erros.
+- [x] **Feature `/simulador` (`features/simulator/`):**
+  - [x] Criar `SimulatorComponent` (`Standalone`, `OnPush`, Signals, `NonNullableFormBuilder`, `parseAmount` em centavos inteiros, normalização de `NumberValueAccessor` em parcelas).
+  - [x] Seção 1 — **Panorama de capacidade hoje:** KPIs (`Caixa livre`, `Margem mensal`, `Comprometimento`, `Reservado em metas`) + banners acionáveis quando houver dívida atrasada ou ausência de planejamento fixo.
+  - [x] Seção 2 — **Simulador interativo:** alternância entre compra livre ou desejo da lista, pagamento (`À vista`, `Parcelado`, `Cartão de crédito`), parcelas (`1..48`), cartão opcional, checkbox *"Considerar saldo das metas"* e suporte a query param `?desejoId=<id>` vindo de `/desejos`.
+  - [x] Seção 3 — **Resultado explicável:** banner de veredito com tokens semânticos OKLCH de [`DESIGN.md`](../web-financas/DESIGN.md), score, tabela **Antes × Depois** (`tabular-nums`), motivos detalhados, cards de cenários alternativos e sugestão do melhor cartão/dia.
+  - [x] **Atalho "Salvar como desejo":** exibido quando uma simulação **livre** (sem `desejoId`) retornar `AGUARDAR` ou `COMPRAR_COM_CAUTELA`, criando o item via `WishlistService.create(...)` (`POST /api/v1/desejos` com `ensureCsrf()`) e dando feedback de confirmação ao usuário.
+  - [x] Seção 4 — **Prontidão dos desejos:** cards dos itens `DESEJADO` com veredito sugerido e botão *"Simular este item"*.
+  - [x] Criar `simulator.component.spec.ts` (Vitest) cobrindo estados `loading`/`error`/`empty`, simulação livre vs. desejo, validação `new Event('input')` em parcelas, atalho *"Salvar como desejo"* e erros HTTP (`400`/`401`/`404`).
+- [x] **Integração `/desejos` & Navegação:**
+  - [x] Adicionar botão rápido **"Simular compra"** nos itens `DESEJADO` em [`wishlist.component.html`](../web-financas/src/app/features/wishlist/wishlist.component.html) navegando para `/simulador?desejoId=<id>`, e atualizar `wishlist.component.spec.ts`.
+  - [x] Registrar rota lazy-loaded `/simulador` com `authGuard` em [`app.routes.ts`](../web-financas/src/app/app.routes.ts).
+  - [x] Adicionar link `Simulador` na sidebar desktop e em `#mobile-account-menu` (mantendo os 5 slots da `.bottom-nav`) em [`private-header.component.html`](../web-financas/src/app/shared/private-header/private-header.component.html) e atualizar `private-header.component.spec.ts`.
 - [ ] **E2E, Acessibilidade & Encerramento:**
-  - [ ] Estender mocks e cenários Playwright (`e2e/fixtures/api-mock.ts`, `e2e/dashboard-and-navigation.spec.ts`, `e2e/financial-journeys.spec.ts`) com auditoria `axe-core` em desktop e mobile.
-  - [ ] Executar auditoria final via `fintech-sec-qa-reviewer` (`fintech-security-audit`).
-  - [ ] Validar `npm test -- --watch=false`, `npm run build` (sem warnings), `npm run e2e` e atualizar o [`README.md`](../README.md) (novos endpoints e marcar Onda 4 `[x]`).
+  - [x] Estender mocks e cenários Playwright (`e2e/fixtures/api-mock.ts`, `e2e/dashboard-and-navigation.spec.ts`, `e2e/financial-journeys.spec.ts`) com auditoria `axe-core` em desktop e mobile.
+  - [x] Validar `npm test -- --watch=false`, `npm run build` (sem warnings) e atualizar o [`README.md`](../README.md) (novos endpoints e Onda 4).
+  - [ ] Executar `npm run e2e` fora do sandbox e auditoria final via `fintech-sec-qa-reviewer` (`fintech-security-audit`).
 
 ---
 

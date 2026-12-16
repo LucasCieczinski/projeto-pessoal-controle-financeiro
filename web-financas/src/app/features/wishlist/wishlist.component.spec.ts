@@ -262,4 +262,33 @@ describe('WishlistComponent', () => {
     await fixture.whenStable();
     expect(navigateSpy).toHaveBeenCalledWith(['/login']);
   });
+
+  it('exibe link Simular compra apontando para /simulador?desejoId apenas em itens DESEJADO', async () => {
+    await TestBed.configureTestingModule({
+      imports: [WishlistComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: WishlistService,
+          useValue: { listItems: () => of(sampleItems) },
+        },
+        { provide: AuthService, useValue: {} },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(WishlistComponent);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+
+    const simLink = page.querySelector<HTMLAnchorElement>(
+      'a[aria-label="Simular compra de Cadeira Ergonômica"]',
+    );
+    expect(simLink).toBeTruthy();
+    expect(simLink?.getAttribute('href')).toBe('/simulador?desejoId=wish-1');
+
+    const boughtLink = page.querySelector<HTMLAnchorElement>(
+      'a[aria-label="Simular compra de Teclado Mecânico"]',
+    );
+    expect(boughtLink).toBeNull();
+  });
 });

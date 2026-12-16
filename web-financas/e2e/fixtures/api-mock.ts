@@ -19,6 +19,14 @@ import {
   RecurringExpenseRequest,
 } from '../../src/app/core/planning/planning.models';
 import { WishlistItem, WishlistItemRequest } from '../../src/app/core/wishlist/wishlist.models';
+import {
+  FinancialPanorama,
+  PurchaseSimulationRequest,
+  PurchaseSimulationResponse,
+  RecommendationOverviewResponse,
+  RecommendationVerdict,
+  WishlistReadiness,
+} from '../../src/app/core/recommendations/recommendation.models';
 
 export interface ApiMockOptions {
   authenticated?: boolean;
@@ -597,6 +605,165 @@ export async function installApiMock(
       const idx = wishlist.findIndex((w) => w.id === id);
       if (idx >= 0) wishlist.splice(idx, 1);
       return route.fulfill({ status: 204 });
+    }
+
+    const buildPanorama = (): FinancialPanorama => {
+      const renda = incomes.filter((i) => i.ativo).reduce((sum, i) => sum + i.valorBase, 0);
+      const fixos = recurringExpenses.filter((e) => e.ativo).reduce((sum, e) => sum + e.valor, 0);
+      const parcelasDividas = debts
+        .filter((d) => d.status !== 'QUITADA')
+        .reduce(
+          (sum, d) => sum + (d.totalParcelas ? d.valorTotal / d.totalParcelas : d.valorTotal),
+          0,
+        );
+      const reservadoMetas = goals
+        .filter((g) => g.status === 'EM_ANDAMENTO')
+        .reduce((sum, g) => sum + g.valorAtual, 0);
+      const saldoAcumulado = 5000;
+      const caixaLivre = Math.max(0, saldoAcumulado - reservadoMetas);
+      const margemLivre = renda - (fixos + parcelasDividas);
+      const comprometimento =
+        renda > 0 ? Number((((fixos + parcelasDividas) / renda) * 100).toFixed(2)) : 0;
+
+      return {
+        saldoAcumulado,
+        totalReservadoMetas: reservadoMetas,
+        caixaLivre,
+        reservaMinimaRecomendada: fixos,
+        rendaMensalBase: renda,
+        origemRenda: renda > 0 ? 'RENDAS_ATIVAS' : 'SEM_DADOS',
+        gastosFixosMensais: fixos,
+        parcelasDividasMensais: Number(parcelasDividas.toFixed(2)),
+        aporteMensalMetas: 625,
+        margemMensalLivre: Number(margemLivre.toFixed(2)),
+        margemMensalAposMetas: Number((margemLivre - 625).toFixed(2)),
+        comprometimentoAtualPct: comprometimento,
+        possuiDividaAtrasada: debts.some((d) => d.status === 'ATRASADA'),
+        dividasAtrasadasCount: debts.filter((d) => d.status === 'ATRASADA').length,
+        limiteTotalCartoes: creditCards.reduce((sum, c) => sum + c.limite, 0),
+      };
+    };
+
+    if (path === '/recomendacoes/panorama' && method === 'GET') {
+      const panoramaAtual = buildPanorama();
+      const desejosAvaliados: WishlistReadiness[] = wishlist
+        .filter((w) => w.status === 'DESEJADO')
+        .map((w) => ({
+          desejoId: w.id,
+          nome: w.nome,
+          valorEstimado: w.valorEstimado,
+          prioridade: w.prioridade,
+          vereditoSugerido: w.valorEstimado <= 2000 ? 'COMPRAR_PARCELADO' : 'AGUARDAR',
+          scoreSaudeCompra: w.valorEstimado <= 2000 ? 84 : 45,
+          melhorFormaPagamento: w.valorEstimado <= 2000 ? 'PARCELADO' : 'A_VISTA',
+          mesesParaEconomizar: w.valorEstimado <= 2000 ? 1 : 3,
+          resumo:
+            w.valorEstimado <= 2000
+              ? 'Viável no parcelamento mantendo sua margem mensal.'
+              : 'Valor alto para o momento; vale planejar reserva.',
+        }));
+      const overview: RecommendationOverviewResponse = {
+        dataReferencia: `${currentMonthIso()}-15`,
+        panoramaAtual,
+        alertas: [],
+        desejosAvaliados,
+      };
+      return json(route, overview);
+    }
+
+    if (path === '/recomendacoes/simular' && method === 'POST') {
+      const body = request.postDataJSON() as PurchaseSimulationRequest;
+      const wish = body.desejoId ? wishlist.find((w) => w.id === body.desejoId) : undefined;
+      const descricao = body.descricao?.trim() || wish?.nome || 'Compra simulada';
+      const valor = body.valor ?? wish?.valorEstimado ?? 1000;
+      const parcelas = body.formaPagamento === 'A_VISTA' ? 1 : Math.max(1, body.parcelas || 1);
+      const valorParcela = Number((valor / parcelas).toFixed(2));
+      const panoramaAtual = buildPanorama();
+
+      const wait = valor >= 8000;
+      const veredito: RecommendationVerdict = wait
+        ? 'AGUARDAR'
+        : body.formaPagamento === 'A_VISTA' &&
+            panoramaAtual.caixaLivre - valor >= panoramaAtual.reservaMinimaRecomendada
+          ? 'COMPRAR_A_VISTA'
+          : 'COMPRAR_PARCELADO';
+
+      const simulation: PurchaseSimulationResponse = {
+        descricao,
+        valor,
+        formaPagamento: body.formaPagamento,
+        parcelas,
+        valorParcela,
+        considerarSaldoMetas: body.considerarSaldoMetas,
+        veredito,
+        scoreSaudeCompra: wait ? 42 : 86,
+        titulo: wait ? 'Recomendado aguardar' : 'Compra viável no orçamento',
+        resumo: wait
+          ? 'O valor pressiona seu orçamento atual; vale salvar como desejo e planejar.'
+          : `Compra de ${descricao} cabe no planejamento atual.`,
+        mesesParaEconomizar: wait ? 3 : 0,
+        motivos: [
+          {
+            severidade: wait ? 'BLOQUEIO' : 'POSITIVO',
+            codigo: wait ? 'CAIXA_E_MARGEM' : 'MARGEM_SAUDAVEL',
+            mensagem: wait
+              ? 'Valor elevado em relação ao caixa livre e margem mensal.'
+              : 'Margem mensal livre comporta a operação dentro do limite de 70%.',
+          },
+        ],
+        impactoFinanceiro: {
+          caixaLivreAntes: panoramaAtual.caixaLivre,
+          caixaLivreDepoisAvista: Number((panoramaAtual.caixaLivre - valor).toFixed(2)),
+          margemMensalAntes: panoramaAtual.margemMensalLivre,
+          margemMensalDepois: Number(
+            (
+              panoramaAtual.margemMensalLivre -
+              (body.formaPagamento === 'A_VISTA' ? 0 : valorParcela)
+            ).toFixed(2),
+          ),
+          comprometimentoAtualPct: panoramaAtual.comprometimentoAtualPct,
+          comprometimentoProjetadoPct: wait ? 88.5 : 48.2,
+        },
+        cenariosAlternativos: [
+          {
+            rotulo: 'À vista hoje',
+            formaPagamento: 'A_VISTA',
+            parcelas: 1,
+            valorParcela: valor,
+            veredito: panoramaAtual.caixaLivre >= valor ? 'COMPRAR_A_VISTA' : 'AGUARDAR',
+            observacao: 'Comparativo direto usando o caixa livre atual.',
+          },
+          {
+            rotulo: `Parcelado em ${parcelas}x`,
+            formaPagamento: 'PARCELADO',
+            parcelas,
+            valorParcela,
+            veredito: wait ? 'AGUARDAR' : 'COMPRAR_PARCELADO',
+            observacao: 'Impacto mensal sobre a renda base.',
+          },
+          {
+            rotulo: 'Poupar para pagar à vista',
+            formaPagamento: 'A_VISTA',
+            parcelas: 1,
+            valorParcela: valor,
+            veredito: 'COMPRAR_A_VISTA',
+            observacao: 'Reserva preservada ao acumular a sobra mensal.',
+          },
+        ],
+        melhorCartao:
+          creditCards.length > 0 && valor <= creditCards[0].limite
+            ? {
+                cartaoId: creditCards[0].id,
+                nomeCartao: creditCards[0].nomeCartao,
+                limiteNominal: creditCards[0].limite,
+                melhorDiaCompra: creditCards[0].diaFechamento + 1,
+                diasAteVencimentoEstimado: 36,
+                observacao: 'Considera o limite nominal cadastrado no À Tona.',
+              }
+            : null,
+        panoramaAtual,
+      };
+      return json(route, simulation);
     }
 
     return json(route, { mensagem: `Endpoint mock não mapeado: ${method} ${path}` }, 404);

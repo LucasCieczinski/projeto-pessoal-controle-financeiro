@@ -76,6 +76,21 @@ class ErrorPayloadContractTest {
     }
 
     @Test
+    void rotaInexistenteRetorna404ComContratoPadronizado() throws Exception {
+        register("contrato.rota.inexistente@teste.com");
+        Cookie access = login("contrato.rota.inexistente@teste.com");
+
+        mockMvc.perform(get("/api/v1/rota-inexistente").cookie(access))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.path").value("/api/v1/rota-inexistente"))
+                .andExpect(jsonPath("$.mensagem").value("Recurso não encontrado"))
+                .andExpect(jsonPath("$.campos").isEmpty());
+    }
+
+    @Test
     void jsonInvalidoEParametroInvalidoUsamOMesmoContrato() throws Exception {
         register("contrato.parametros@teste.com");
         Cookie access = login("contrato.parametros@teste.com");
