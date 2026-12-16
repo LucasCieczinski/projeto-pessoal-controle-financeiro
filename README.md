@@ -85,6 +85,7 @@ Todas as decisões estruturais de engenharia, segurança e performance do projet
 | [**ADR-003**](./docs/adr/ADR-003-rate-limiting-hibrido-redis-lua-e-cache-caffeine.md) | Rate Limiting Híbrido (In-Memory vs. Redis Lua Script) e Cache L1 com Caffeine | Aceito |
 | [**ADR-004**](./docs/adr/ADR-004-monolito-modular-vs-microsservicos.md) | Estratégia de Monólito Modular vs. Microsserviços e Observabilidade | Aceito |
 | [**ADR-005**](./docs/adr/ADR-005-containerizacao-docker-e-observabilidade.md) | Containerização Docker, Proxy Same-Origin e Observabilidade com Prometheus & Grafana | Aceito |
+| [**ADR-006**](./docs/adr/ADR-006-motor-recomendacao-compra-deterministico.md) | Motor Determinístico de Recomendação de Compra (Stateless e Explicável) | Aceito |
 
 ---
 

@@ -23,6 +23,14 @@ class MicrometerTelemetryAdapterTest {
                 .tag("domain", "goal")
                 .tag("action", "create")
                 .counter().count()).isZero();
+        assertThat(registry.get("atona.financial.operations")
+                .tag("domain", "recommendation")
+                .tag("action", "overview")
+                .counter().count()).isZero();
+        assertThat(registry.get("atona.financial.operations")
+                .tag("domain", "recommendation")
+                .tag("action", "simulate")
+                .counter().count()).isZero();
 
         adapter.recordLogin(true);
         adapter.recordLogin(false);
@@ -31,6 +39,8 @@ class MicrometerTelemetryAdapterTest {
         adapter.recordRefresh("  ");
         adapter.recordRateLimitBlocked("login");
         adapter.recordFinancialOperation("goal", "deposit");
+        adapter.recordFinancialOperation("recommendation", "overview");
+        adapter.recordFinancialOperation("recommendation", "simulate");
         adapter.recordFinancialOperation("wishlist", null);
 
         assertThat(registry.get("atona.auth.login").tag("outcome", "success").counter().count()).isEqualTo(1.0);
@@ -42,6 +52,14 @@ class MicrometerTelemetryAdapterTest {
         assertThat(registry.get("atona.financial.operations")
                 .tag("domain", "goal")
                 .tag("action", "deposit")
+                .counter().count()).isEqualTo(1.0);
+        assertThat(registry.get("atona.financial.operations")
+                .tag("domain", "recommendation")
+                .tag("action", "overview")
+                .counter().count()).isEqualTo(1.0);
+        assertThat(registry.get("atona.financial.operations")
+                .tag("domain", "recommendation")
+                .tag("action", "simulate")
                 .counter().count()).isEqualTo(1.0);
         assertThat(registry.get("atona.financial.operations")
                 .tag("domain", "wishlist")
