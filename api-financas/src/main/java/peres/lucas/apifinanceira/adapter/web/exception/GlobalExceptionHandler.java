@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import peres.lucas.apifinanceira.domain.exception.EmailAlreadyInUseException;
 import peres.lucas.apifinanceira.domain.exception.InvalidCredentialException;
 import peres.lucas.apifinanceira.domain.exception.InvalidRequestException;
@@ -30,6 +31,17 @@ public class GlobalExceptionHandler {
                 "Not Found",
                 request.getRequestURI(),
                 e.getMessage()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorMessage> handleNoResourceFound(NoResourceFoundException e, HttpServletRequest request) {
+        ErrorMessage body = new ErrorMessage(
+                HttpStatus.NOT_FOUND.value(),
+                "Not Found",
+                request.getRequestURI(),
+                "Recurso não encontrado"
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }

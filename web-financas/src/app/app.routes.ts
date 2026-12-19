@@ -83,6 +83,14 @@ export const routes: Routes = [
           ),
         title: 'Lista de Desejos | À Tona',
       },
+      {
+        path: 'simulador',
+        loadComponent: () =>
+          import('./features/simulator/simulator.component').then(
+            (component) => component.SimulatorComponent,
+          ),
+        title: 'Simulador de Compra | À Tona',
+      },
     ],
   },
   { path: '**', redirectTo: '' },

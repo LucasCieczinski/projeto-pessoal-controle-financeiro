@@ -7,24 +7,37 @@ import peres.lucas.apifinanceira.application.usecase.DebtUseCase;
 import peres.lucas.apifinanceira.application.usecase.GoalUseCase;
 import peres.lucas.apifinanceira.application.usecase.IncomeUseCase;
 import peres.lucas.apifinanceira.application.usecase.MovementUseCase;
+import peres.lucas.apifinanceira.application.usecase.PurchaseRecommendationUseCase;
 import peres.lucas.apifinanceira.application.usecase.RecurringExpenseUseCase;
 import peres.lucas.apifinanceira.application.usecase.UserUseCase;
 import peres.lucas.apifinanceira.application.usecase.WishlistUseCase;
 import peres.lucas.apifinanceira.domain.model.AuthSession;
+import peres.lucas.apifinanceira.domain.model.CardSuggestion;
 import peres.lucas.apifinanceira.domain.model.CreditCard;
 import peres.lucas.apifinanceira.domain.model.Debt;
 import peres.lucas.apifinanceira.domain.model.DebtStatus;
+import peres.lucas.apifinanceira.domain.model.FinancialImpact;
+import peres.lucas.apifinanceira.domain.model.FinancialSnapshot;
 import peres.lucas.apifinanceira.domain.model.Goal;
 import peres.lucas.apifinanceira.domain.model.GoalStatus;
 import peres.lucas.apifinanceira.domain.model.Income;
+import peres.lucas.apifinanceira.domain.model.IncomeSourceType;
 import peres.lucas.apifinanceira.domain.model.MonthlyMovementTotal;
 import peres.lucas.apifinanceira.domain.model.Movement;
 import peres.lucas.apifinanceira.domain.model.MovementTotals;
 import peres.lucas.apifinanceira.domain.model.MovementType;
+import peres.lucas.apifinanceira.domain.model.PaymentMethod;
+import peres.lucas.apifinanceira.domain.model.PurchaseScenario;
+import peres.lucas.apifinanceira.domain.model.PurchaseSimulationInput;
+import peres.lucas.apifinanceira.domain.model.PurchaseSimulationResult;
+import peres.lucas.apifinanceira.domain.model.ReasonSeverity;
+import peres.lucas.apifinanceira.domain.model.RecommendationReason;
+import peres.lucas.apifinanceira.domain.model.RecommendationVerdict;
 import peres.lucas.apifinanceira.domain.model.RecurringExpense;
 import peres.lucas.apifinanceira.domain.model.User;
 import peres.lucas.apifinanceira.domain.model.WishlistItem;
 import peres.lucas.apifinanceira.domain.model.WishlistPriority;
+import peres.lucas.apifinanceira.domain.model.WishlistReadiness;
 import peres.lucas.apifinanceira.domain.model.WishlistStatus;
 import peres.lucas.apifinanceira.domain.port.AuthSessionRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.CreditCardRepositoryPort;
@@ -38,6 +51,7 @@ import peres.lucas.apifinanceira.domain.port.TelemetryPort;
 import peres.lucas.apifinanceira.domain.port.TokenProviderPort;
 import peres.lucas.apifinanceira.domain.port.UserRepositoryPort;
 import peres.lucas.apifinanceira.domain.port.WishlistRepositoryPort;
+import peres.lucas.apifinanceira.domain.service.PurchaseRecommendationEngine;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
@@ -129,6 +143,19 @@ class CleanArchitectureTest {
                 WishlistPriority.class,
                 WishlistStatus.class,
                 CreditCard.class,
+                IncomeSourceType.class,
+                PaymentMethod.class,
+                RecommendationVerdict.class,
+                ReasonSeverity.class,
+                RecommendationReason.class,
+                CardSuggestion.class,
+                PurchaseScenario.class,
+                FinancialImpact.class,
+                FinancialSnapshot.class,
+                PurchaseSimulationInput.class,
+                PurchaseSimulationResult.class,
+                WishlistReadiness.class,
+                PurchaseRecommendationEngine.class,
                 UserRepositoryPort.class,
                 MovementRepositoryPort.class,
                 AuthSessionRepositoryPort.class,
@@ -161,7 +188,8 @@ class CleanArchitectureTest {
                 DebtUseCase.class,
                 GoalUseCase.class,
                 WishlistUseCase.class,
-                CreditCardUseCase.class
+                CreditCardUseCase.class,
+                PurchaseRecommendationUseCase.class
         );
 
         Path useCaseDir = Path.of("src/main/java/peres/lucas/apifinanceira/application/usecase");

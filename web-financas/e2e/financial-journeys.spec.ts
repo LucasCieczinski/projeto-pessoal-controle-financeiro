@@ -187,4 +187,34 @@ test.describe('Jornadas financeiras completas (CRUD, filtros, drawer e a11y)', (
     await expect(page.getByRole('heading', { name: 'Monitor 4K' })).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
+
+  test('Simulador de compra: origem de /desejos, simulação livre, atalho salvar como desejo e a11y', async ({
+    page,
+  }) => {
+    await installApiMock(page);
+    await page.goto('/desejos');
+
+    await page.getByRole('link', { name: 'Simular compra de Cadeira Ergonômica' }).click();
+    await expect(page).toHaveURL(/\/simulador\?desejoId=wish-1$/);
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Simulador de compra/i }),
+    ).toBeVisible();
+    await expect(page.getByText('Compra viável no orçamento')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page, 'simulador via desejo');
+
+    // Simulação livre de valor alto -> AGUARDAR -> botão "Salvar como desejo"
+    await page.getByLabel('Puxar da Lista de Desejos (opcional)').selectOption('');
+    await page.getByLabel('O que você pretende comprar?').fill('MacBook Pro');
+    await page.getByLabel('Valor total (R$)').fill('12.000,00');
+    await page.getByRole('button', { name: 'Simular compra' }).click();
+
+    await expect(page.getByText('Recomendado aguardar')).toBeVisible();
+    await expectNoA11yViolations(page, 'simulador aguardar');
+
+    await page.getByRole('button', { name: 'Salvar como desejo' }).click();
+    await expect(page.getByText('"MacBook Pro" adicionado à sua Lista de Desejos.')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  });
 });

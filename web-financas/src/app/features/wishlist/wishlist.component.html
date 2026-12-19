@@ -239,6 +239,14 @@
                     >
                       {{ purchasingItemId === item.id ? 'Salvando...' : 'Marcar como comprado' }}
                     </button>
+                    <a
+                      class="simulate-action"
+                      [routerLink]="['/simulador']"
+                      [queryParams]="{ desejoId: item.id }"
+                      [attr.aria-label]="'Simular compra de ' + item.nome"
+                    >
+                      Simular compra
+                    </a>
                   }
                   <button
                     type="button"

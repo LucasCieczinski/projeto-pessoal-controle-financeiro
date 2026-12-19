@@ -15,7 +15,8 @@ public class MicrometerTelemetryAdapter implements TelemetryPort {
             "movement", List.of("create", "update", "delete"),
             "goal", List.of("create", "update", "delete", "deposit", "withdraw"),
             "debt", List.of("create", "update", "delete", "pay_installment"),
-            "wishlist", List.of("create", "update", "delete", "purchase")
+            "wishlist", List.of("create", "update", "delete", "purchase"),
+            "recommendation", List.of("overview", "simulate")
     );
 
     private final MeterRegistry meterRegistry;

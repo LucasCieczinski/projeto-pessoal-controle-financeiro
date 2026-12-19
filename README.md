@@ -85,6 +85,7 @@ Todas as decisões estruturais de engenharia, segurança e performance do projet
 | [**ADR-003**](./docs/adr/ADR-003-rate-limiting-hibrido-redis-lua-e-cache-caffeine.md) | Rate Limiting Híbrido (In-Memory vs. Redis Lua Script) e Cache L1 com Caffeine | Aceito |
 | [**ADR-004**](./docs/adr/ADR-004-monolito-modular-vs-microsservicos.md) | Estratégia de Monólito Modular vs. Microsserviços e Observabilidade | Aceito |
 | [**ADR-005**](./docs/adr/ADR-005-containerizacao-docker-e-observabilidade.md) | Containerização Docker, Proxy Same-Origin e Observabilidade com Prometheus & Grafana | Aceito |
+| [**ADR-006**](./docs/adr/ADR-006-motor-recomendacao-compra-deterministico.md) | Motor Determinístico de Recomendação de Compra (Stateless e Explicável) | Aceito |
 
 ---
 
@@ -141,6 +142,8 @@ Para manter 100% de aderência arquitetural durante o desenvolvimento assistido 
 | `PUT` | `/api/v1/desejos/{id}` | Atualiza item da lista de desejos pertencente ao usuário | Autenticado + CSRF |
 | `PATCH` | `/api/v1/desejos/{id}/comprar` | Marca desejo como `COMPRADO` | Autenticado + CSRF |
 | `DELETE` | `/api/v1/desejos/{id}` | Remove item da lista de desejos pertencente ao usuário | Autenticado + CSRF |
+| `GET` | `/api/v1/recomendacoes/panorama` | Retorna panorama financeiro consolidado e prontidão dos desejos pendentes | Autenticado (Cookie JWT) |
+| `POST` | `/api/v1/recomendacoes/simular` | Simula capacidade de compra livre ou por `desejoId` com veredito e cenários explicáveis | Autenticado + CSRF |
 | `GET` | `/actuator/health` | Health check da aplicação (status UP/DOWN, probes `liveness`/`readiness`) | Público |
 | `GET` | `/actuator/metrics` | Métricas da JVM, HikariCP e Cache Caffeine (Micrometer) | Autenticado (Cookie JWT) |
 | `GET` | `/actuator/prometheus` | Métricas no formato OpenMetrics/Prometheus (`401` na borda; aberto na porta `8081` interna no Docker) | Porta interna `8081` (Docker) / Autenticado |
@@ -211,5 +214,5 @@ Após os health checks ficarem `healthy`:
 - [x] **Onda 3 — Visão Analítica, Cofrinho de Metas & Lista de Desejos:** Comparação mensal de 6/12 meses (`/api/v1/movimentacoes/historico`), gestão de metas com aportes/resgates (`/api/v1/metas` e `/metas`) e lista de desejos com prioridades (`/api/v1/desejos` e `/desejos`).
 - [x] **Trilha A — Docker & Observabilidade:** Dockerfiles multi-stage non-root, `docker-compose.yml` (PostgreSQL, Redis, API, Nginx, Exporters, Prometheus e Grafana provisionado), logs ECS JSON, métricas customizadas (`TelemetryPort`), alertas e validação no CI.
 - [x] **Trilha B — Refino Técnico & Hardening:** Pré-registro de métricas em `0` e eixos duplos no Grafana, Reuse Detection de Refresh Token com revogação imediata, expurgo agendado de sessões expiradas (`@Scheduled`), `TokenProviderPort` + `CleanArchitectureTest` estrito, `ResourceNotFoundException` base e Playwright E2E no CI.
-- [ ] **Onda 4 — Motor de Recomendação de Compra:** Simulação de capacidade de compra cruzando caixa realizado, planejamento fixo, dívidas, metas e desejos.
+- [x] **Onda 4 — Motor de Recomendação de Compra:** Simulação stateless e explicável de capacidade de compra cruzando caixa realizado, planejamento fixo, dívidas, cartões, metas e desejos (`/api/v1/recomendacoes` e `/simulador`), com atalho para Lista de Desejos e [ADR-006](./docs/adr/ADR-006-motor-recomendacao-compra-deterministico.md).
 - [ ] **Estudos Futuros:** Exploração de integração via Open Finance e arquitetura orientada a eventos.

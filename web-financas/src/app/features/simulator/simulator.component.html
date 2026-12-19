@@ -1,0 +1,475 @@
+<div class="simulator-page">
+  <div class="page-width">
+    @if (sessionError) {
+      <p class="page-alert" role="alert">{{ sessionError }}</p>
+    }
+
+    <section class="page-intro" aria-labelledby="simulator-title">
+      <div class="intro-copy">
+        <p class="welcome-label">MOTOR DE RECOMENDAÇÃO</p>
+        <h1 id="simulator-title">Simulador de compra<span class="title-accent">.</span></h1>
+        <p class="intro-lead">
+          Cruze seu caixa livre, planejamento mensal, dívidas, cartões e metas antes de decidir uma
+          nova compra.
+        </p>
+      </div>
+      <div class="intro-actions">
+        <a class="secondary-link" routerLink="/desejos">Ver lista de desejos</a>
+      </div>
+    </section>
+
+    @if (successMessage) {
+      <p class="success-alert" role="status">{{ successMessage }}</p>
+    }
+
+    @if (isLoading) {
+      <section class="skeleton-shell loading-state" role="status">
+        <p class="skeleton-status">Consolidando seu panorama financeiro...</p>
+        <div class="skeleton-kpi-grid" aria-hidden="true">
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+          <div class="skeleton-card">
+            <span class="skeleton-block skeleton-line--xs"></span>
+            <span class="skeleton-block skeleton-line--lg"></span>
+            <span class="skeleton-block skeleton-line--md"></span>
+          </div>
+        </div>
+      </section>
+    } @else if (loadError) {
+      <section class="state-card error-state" role="alert">
+        <span class="state-symbol" aria-hidden="true">!</span>
+        <h2>Não foi possível carregar o simulador</h2>
+        <p>{{ loadError }}</p>
+        <button type="button" class="text-action" (click)="loadInitialData()">
+          Tentar novamente <span aria-hidden="true">↗</span>
+        </button>
+      </section>
+    } @else if (overview) {
+      <section aria-labelledby="panorama-heading">
+        <h2 id="panorama-heading" class="sr-only">Panorama da capacidade financeira atual</h2>
+        <dl class="panorama-summary" aria-label="Capacidade financeira hoje">
+          <div class="kpi-card">
+            <dt><span class="summary-dot cash" aria-hidden="true"></span> Caixa livre</dt>
+            <dd class="kpi-value">{{ formatMoney(overview.panoramaAtual.caixaLivre) }}</dd>
+            <dd class="kpi-hint">
+              Reserva mínima: {{ formatMoney(overview.panoramaAtual.reservaMinimaRecomendada) }}
+            </dd>
+          </div>
+
+          <div class="kpi-card">
+            <dt><span class="summary-dot margin" aria-hidden="true"></span> Margem mensal livre</dt>
+            <dd class="kpi-value">{{ formatMoney(overview.panoramaAtual.margemMensalLivre) }}</dd>
+            <dd class="kpi-hint">
+              Base: {{ formatMoney(overview.panoramaAtual.rendaMensalBase) }} ({{
+                incomeSourceLabel(overview.panoramaAtual.origemRenda)
+              }})
+            </dd>
+          </div>
+
+          <div class="kpi-card">
+            <dt><span class="summary-dot commitment" aria-hidden="true"></span> Comprometimento</dt>
+            <dd class="kpi-value">
+              {{ formatPercent(overview.panoramaAtual.comprometimentoAtualPct) }}
+            </dd>
+            <dd class="kpi-hint">
+              Fixos {{ formatMoney(overview.panoramaAtual.gastosFixosMensais) }} · Dívidas
+              {{ formatMoney(overview.panoramaAtual.parcelasDividasMensais) }}
+            </dd>
+          </div>
+
+          <div class="kpi-card">
+            <dt><span class="summary-dot goals" aria-hidden="true"></span> Reservado em metas</dt>
+            <dd class="kpi-value">
+              {{ formatMoney(overview.panoramaAtual.totalReservadoMetas) }}
+            </dd>
+            <dd class="kpi-hint">
+              Aporte esperado: {{ formatMoney(overview.panoramaAtual.aporteMensalMetas) }}/mês
+            </dd>
+          </div>
+        </dl>
+
+        @if (overview.alertas.length > 0) {
+          <ul class="alerts-strip" aria-label="Alertas do panorama financeiro">
+            @for (alert of overview.alertas; track alert.codigo) {
+              <li
+                class="alert-pill"
+                [class.alert-pill--block]="alert.severidade === 'BLOQUEIO'"
+                [class.alert-pill--warn]="alert.severidade === 'ATENCAO'"
+              >
+                <span class="alert-tag">{{ severityLabel(alert.severidade) }}</span>
+                <span class="alert-text">{{ alert.mensagem }}</span>
+                @if (alert.codigo === 'DIVIDA_ATRASADA') {
+                  <a class="alert-link" routerLink="/dividas">Ver dívidas</a>
+                } @else if (
+                  alert.codigo === 'SEM_RENDA_BASE' || alert.codigo === 'RENDA_ESTIMADA_HISTORICO'
+                ) {
+                  <a class="alert-link" routerLink="/planejamento">Ajustar planejamento</a>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <div class="simulator-workspace">
+        <section class="panel-card form-panel" aria-labelledby="form-panel-title">
+          <header class="panel-header">
+            <div>
+              <h2 id="form-panel-title">Configurar simulação</h2>
+              <p>Escolha um item da sua lista de desejos ou simule qualquer compra avulsa.</p>
+            </div>
+          </header>
+
+          <form [formGroup]="simulationForm" (ngSubmit)="simulate()" novalidate>
+            <fieldset class="sim-fields" [disabled]="isSimulating">
+              <div class="form-grid">
+                @if (overview.desejosAvaliados.length > 0) {
+                  <div class="form-field full-width">
+                    <label for="sim-wishlist">Puxar da Lista de Desejos (opcional)</label>
+                    <select
+                      id="sim-wishlist"
+                      formControlName="desejoId"
+                      (change)="onWishlistSelectionChange($any($event.target).value)"
+                    >
+                      <option value="">Simulação livre (não vinculada a desejo)</option>
+                      @for (wish of overview.desejosAvaliados; track wish.desejoId) {
+                        <option [value]="wish.desejoId">
+                          {{ wish.nome }} — {{ formatMoney(wish.valorEstimado) }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                }
+
+                <div class="form-field full-width">
+                  <label for="sim-description">O que você pretende comprar?</label>
+                  <input
+                    id="sim-description"
+                    formControlName="descricao"
+                    type="text"
+                    maxlength="120"
+                    placeholder="Ex.: Notebook de estudo"
+                    autocomplete="off"
+                    [attr.aria-invalid]="fieldInvalid('descricao')"
+                    [attr.aria-describedby]="fieldInvalid('descricao') ? 'sim-desc-error' : null"
+                  />
+                  @if (fieldInvalid('descricao')) {
+                    <p class="field-error" id="sim-desc-error">
+                      Informe uma descrição com até 120 caracteres.
+                    </p>
+                  }
+                </div>
+
+                <div class="form-field">
+                  <label for="sim-value">Valor total (R$)</label>
+                  <input
+                    id="sim-value"
+                    formControlName="valor"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="Ex.: 3.200,00"
+                    [attr.aria-invalid]="fieldInvalid('valor')"
+                    [attr.aria-describedby]="fieldInvalid('valor') ? 'sim-value-error' : null"
+                  />
+                  @if (fieldInvalid('valor')) {
+                    <p class="field-error" id="sim-value-error">
+                      Informe um valor monetário válido maior que zero.
+                    </p>
+                  }
+                </div>
+
+                <div class="form-field">
+                  <label for="sim-payment">Forma de pagamento</label>
+                  <select
+                    id="sim-payment"
+                    formControlName="formaPagamento"
+                    (change)="onPaymentMethodChange($any($event.target).value)"
+                  >
+                    <option value="A_VISTA">À vista</option>
+                    <option value="PARCELADO">Parcelado</option>
+                    <option value="CARTAO_CREDITO">Cartão de crédito</option>
+                  </select>
+                </div>
+
+                @if (showInstallmentsField) {
+                  <div class="form-field">
+                    <label for="sim-installments">Número de parcelas (1 a 48)</label>
+                    <input
+                      id="sim-installments"
+                      formControlName="parcelas"
+                      type="number"
+                      min="1"
+                      max="48"
+                      step="1"
+                      [attr.aria-invalid]="fieldInvalid('parcelas')"
+                      [attr.aria-describedby]="
+                        fieldInvalid('parcelas') ? 'sim-installments-error' : null
+                      "
+                    />
+                    @if (fieldInvalid('parcelas')) {
+                      <p class="field-error" id="sim-installments-error">
+                        Informe entre 1 e 48 parcelas.
+                      </p>
+                    }
+                  </div>
+                }
+
+                @if (showCardSelector) {
+                  <div class="form-field">
+                    <label for="sim-card">Cartão de crédito (opcional)</label>
+                    <select id="sim-card" formControlName="cartaoId">
+                      <option value="">Escolher automaticamente o melhor cartão</option>
+                      @for (card of creditCards; track card.id) {
+                        <option [value]="card.id">
+                          {{ card.nomeCartao }} — limite {{ formatMoney(card.limite) }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+                }
+
+                <div class="form-field full-width checkbox-field">
+                  <label class="checkbox-label" for="sim-use-goals">
+                    <input
+                      id="sim-use-goals"
+                      formControlName="considerarSaldoMetas"
+                      type="checkbox"
+                    />
+                    <span>Considerar também o saldo guardado no Cofrinho de Metas</span>
+                  </label>
+                </div>
+              </div>
+
+              @if (simulationError) {
+                <p class="form-alert" role="alert">{{ simulationError }}</p>
+              }
+
+              <div class="form-actions">
+                <button class="primary-action" type="submit" [disabled]="isSimulating">
+                  {{ isSimulating ? 'Calculando...' : 'Simular compra' }}
+                </button>
+              </div>
+            </fieldset>
+          </form>
+        </section>
+
+        <section class="panel-card result-panel" aria-labelledby="result-panel-title">
+          @if (!simulationResult) {
+            <div class="empty-result">
+              <h2 id="result-panel-title">Pronto para simular</h2>
+              <p>
+                Preencha os dados ao lado ou selecione um item da Lista de Desejos para ver o
+                veredito, o impacto Antes × Depois e os cenários alternativos.
+              </p>
+            </div>
+          } @else {
+            <h2 id="result-panel-title" class="sr-only">Resultado da simulação</h2>
+
+            <div
+              class="verdict-banner"
+              [class]="'verdict-banner verdict--' + verdictModifier(simulationResult.veredito)"
+            >
+              <div class="verdict-top">
+                <span class="verdict-badge">{{ verdictLabel(simulationResult.veredito) }}</span>
+                <span class="score-pill">Score {{ simulationResult.scoreSaudeCompra }}/100</span>
+              </div>
+              <h3>{{ simulationResult.titulo }}</h3>
+              <p class="verdict-summary">{{ simulationResult.resumo }}</p>
+
+              @if (
+                simulationResult.mesesParaEconomizar !== null &&
+                simulationResult.mesesParaEconomizar > 0
+              ) {
+                <p class="verdict-saving">
+                  Tempo estimado poupando para pagar à vista com reserva:
+                  <strong>
+                    {{ simulationResult.mesesParaEconomizar }}
+                    {{ simulationResult.mesesParaEconomizar === 1 ? 'mês' : 'meses' }}
+                  </strong>
+                </p>
+              }
+
+              @if (canSaveAsWishlist) {
+                <div class="verdict-cta">
+                  <button
+                    type="button"
+                    class="wishlist-shortcut"
+                    [disabled]="isSavingWishlist"
+                    (click)="saveResultAsWishlist()"
+                  >
+                    {{ isSavingWishlist ? 'Salvando desejo...' : 'Salvar como desejo' }}
+                  </button>
+                </div>
+              }
+            </div>
+
+            @if (wishlistShortcutError) {
+              <p class="form-alert" role="alert">{{ wishlistShortcutError }}</p>
+            }
+
+            <div class="impact-section">
+              <h3>Impacto Antes × Depois</h3>
+              <div class="impact-grid">
+                <div class="impact-item">
+                  <span class="impact-label">Caixa livre (à vista)</span>
+                  <strong class="impact-numbers">
+                    {{ formatMoney(simulationResult.impactoFinanceiro.caixaLivreAntes) }}
+                    <span aria-hidden="true">→</span>
+                    {{ formatMoney(simulationResult.impactoFinanceiro.caixaLivreDepoisAvista) }}
+                  </strong>
+                </div>
+                <div class="impact-item">
+                  <span class="impact-label">Margem mensal livre</span>
+                  <strong class="impact-numbers">
+                    {{ formatMoney(simulationResult.impactoFinanceiro.margemMensalAntes) }}
+                    <span aria-hidden="true">→</span>
+                    {{ formatMoney(simulationResult.impactoFinanceiro.margemMensalDepois) }}
+                  </strong>
+                </div>
+                <div class="impact-item">
+                  <span class="impact-label">Comprometimento da renda</span>
+                  <strong class="impact-numbers">
+                    {{ formatPercent(simulationResult.impactoFinanceiro.comprometimentoAtualPct) }}
+                    <span aria-hidden="true">→</span>
+                    {{
+                      formatPercent(simulationResult.impactoFinanceiro.comprometimentoProjetadoPct)
+                    }}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="reasons-section">
+              <h3>Por que chegamos a esse veredito</h3>
+              <ul class="reasons-list">
+                @for (reason of simulationResult.motivos; track reason.codigo) {
+                  <li
+                    class="reason-row"
+                    [class.reason--positive]="reason.severidade === 'POSITIVO'"
+                    [class.reason--warn]="reason.severidade === 'ATENCAO'"
+                    [class.reason--block]="reason.severidade === 'BLOQUEIO'"
+                  >
+                    <span class="reason-badge">{{ severityLabel(reason.severidade) }}</span>
+                    <span>{{ reason.mensagem }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+
+            <div class="scenarios-section">
+              <h3>Cenários comparativos</h3>
+              <div class="scenarios-grid">
+                @for (scenario of simulationResult.cenariosAlternativos; track scenario.rotulo) {
+                  <article class="scenario-card">
+                    <div class="scenario-head">
+                      <h4>{{ scenario.rotulo }}</h4>
+                      <span
+                        class="mini-badge"
+                        [class]="'mini-badge verdict--' + verdictModifier(scenario.veredito)"
+                      >
+                        {{ verdictLabel(scenario.veredito) }}
+                      </span>
+                    </div>
+                    <strong class="scenario-amount">
+                      {{
+                        scenario.parcelas > 1
+                          ? scenario.parcelas + 'x de ' + formatMoney(scenario.valorParcela)
+                          : formatMoney(scenario.valorParcela)
+                      }}
+                    </strong>
+                    <p>{{ scenario.observacao }}</p>
+                  </article>
+                }
+              </div>
+            </div>
+
+            @if (simulationResult.melhorCartao; as card) {
+              <div class="card-suggestion">
+                <h3>Sugestão de cartão de crédito</h3>
+                <p>
+                  <strong>{{ card.nomeCartao }}</strong> · Limite nominal:
+                  <span class="tabular-num">{{ formatMoney(card.limiteNominal) }}</span> · Melhor
+                  dia de compra: <strong>dia {{ card.melhorDiaCompra }}</strong> (~{{
+                    card.diasAteVencimentoEstimado
+                  }}
+                  dias até o vencimento)
+                </p>
+                <p class="card-note">{{ card.observacao }}</p>
+              </div>
+            }
+          }
+        </section>
+      </div>
+
+      <section class="panel-card readiness-section" aria-labelledby="readiness-title">
+        <header class="panel-header">
+          <div>
+            <h2 id="readiness-title">Prontidão da Lista de Desejos</h2>
+            <p>
+              Avaliação automática de cada item pendente para você decidir o melhor momento da
+              compra.
+            </p>
+          </div>
+          <a class="secondary-link" routerLink="/desejos">Gerenciar desejos</a>
+        </header>
+
+        @if (overview.desejosAvaliados.length === 0) {
+          <div class="empty-panel">
+            <h3>Nenhum desejo pendente encontrado</h3>
+            <p>Cadastre itens na Lista de Desejos para acompanhar a prontidão por aqui.</p>
+            <a class="text-action" routerLink="/desejos">Ir para Lista de Desejos</a>
+          </div>
+        } @else {
+          <ul class="readiness-grid">
+            @for (item of overview.desejosAvaliados; track item.desejoId) {
+              <li class="readiness-card">
+                <div class="readiness-head">
+                  <span class="priority-tag">{{ priorityLabel(item.prioridade) }}</span>
+                  <span
+                    class="mini-badge"
+                    [class]="'mini-badge verdict--' + verdictModifier(item.vereditoSugerido)"
+                  >
+                    {{ verdictLabel(item.vereditoSugerido) }}
+                  </span>
+                </div>
+                <h3>{{ item.nome }}</h3>
+                <strong class="readiness-amount">{{ formatMoney(item.valorEstimado) }}</strong>
+                <p class="readiness-meta">
+                  Score {{ item.scoreSaudeCompra }}/100 · Melhor opção:
+                  {{ paymentMethodLabel(item.melhorFormaPagamento) }}
+                </p>
+                <p class="readiness-summary">{{ item.resumo }}</p>
+                <button
+                  type="button"
+                  class="simulate-item-btn"
+                  [attr.aria-label]="'Simular ' + item.nome"
+                  (click)="selectWishlistItem(item, true)"
+                >
+                  Simular este item
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    <p class="page-footnote">
+      <span>À TONA / SIMULADOR DE COMPRA</span> Simulações são 100% stateless e não alteram o saldo
+      realizado do livro-caixa nem seus cofrinhos.
+    </p>
+  </div>
+</div>

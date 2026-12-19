@@ -160,6 +160,25 @@
       </svg>
       <span>Desejos</span>
     </a>
+    <a
+      routerLink="/simulador"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      title="Simulador"
+      [routerLinkActiveOptions]="{
+        paths: 'exact',
+        queryParams: 'ignored',
+        matrixParams: 'ignored',
+        fragment: 'ignored',
+      }"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9.5a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5" />
+        <circle cx="12" cy="17.5" r="0.8" />
+      </svg>
+      <span>Simulador</span>
+    </a>
   </nav>
 
   <div class="quick-actions">
@@ -302,6 +321,26 @@
             />
           </svg>
           <span>Lista de desejos</span>
+        </a>
+        <a
+          class="mobile-account__link"
+          routerLink="/simulador"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{
+            paths: 'exact',
+            queryParams: 'ignored',
+            matrixParams: 'ignored',
+            fragment: 'ignored',
+          }"
+          (click)="closeAccountMenu()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.5 9.5a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5" />
+            <circle cx="12" cy="17.5" r="0.8" />
+          </svg>
+          <span>Simulador de compra</span>
         </a>
       </nav>
       <div class="mobile-account__theme">
