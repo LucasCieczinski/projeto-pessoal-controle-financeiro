@@ -309,10 +309,10 @@ Simula uma compra específica (livre ou vinculada a um `desejoId` da lista do us
   - [x] Adicionar botão rápido **"Simular compra"** nos itens `DESEJADO` em [`wishlist.component.html`](../web-financas/src/app/features/wishlist/wishlist.component.html) navegando para `/simulador?desejoId=<id>`, e atualizar `wishlist.component.spec.ts`.
   - [x] Registrar rota lazy-loaded `/simulador` com `authGuard` em [`app.routes.ts`](../web-financas/src/app/app.routes.ts).
   - [x] Adicionar link `Simulador` na sidebar desktop e em `#mobile-account-menu` (mantendo os 5 slots da `.bottom-nav`) em [`private-header.component.html`](../web-financas/src/app/shared/private-header/private-header.component.html) e atualizar `private-header.component.spec.ts`.
-- [ ] **E2E, Acessibilidade & Encerramento:**
+- [x] **E2E, Acessibilidade & Encerramento:**
   - [x] Estender mocks e cenários Playwright (`e2e/fixtures/api-mock.ts`, `e2e/dashboard-and-navigation.spec.ts`, `e2e/financial-journeys.spec.ts`) com auditoria `axe-core` em desktop e mobile.
   - [x] Validar `npm test -- --watch=false`, `npm run build` (sem warnings) e atualizar o [`README.md`](../README.md) (novos endpoints e Onda 4).
-  - [ ] Executar `npm run e2e` fora do sandbox e auditoria final via `fintech-sec-qa-reviewer` (`fintech-security-audit`).
+  - [x] Executar `npm run e2e` fora do sandbox e auditoria final via `fintech-sec-qa-reviewer` (`fintech-security-audit`).
 
 ---
 

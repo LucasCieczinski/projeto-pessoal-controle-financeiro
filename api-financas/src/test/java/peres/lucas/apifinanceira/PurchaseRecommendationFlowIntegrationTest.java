@@ -171,6 +171,13 @@ class PurchaseRecommendationFlowIntegrationTest {
                 .andExpect(jsonPath("$.desejosAvaliados[0].desejoId").value(wishId))
                 .andExpect(jsonPath("$.desejosAvaliados[0].vereditoSugerido").value("COMPRAR_A_VISTA"));
 
+        // Anti-IDOR de leitura: GET /panorama de bia não deve enxergar saldos, metas ou desejos de ana
+        mockMvc.perform(get("/api/v1/recomendacoes/panorama").cookie(bia))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.panoramaAtual.saldoAcumulado").value(0.0))
+                .andExpect(jsonPath("$.panoramaAtual.totalReservadoMetas").value(0.0))
+                .andExpect(jsonPath("$.desejosAvaliados.length()").value(0));
+
         // Simulação vinculada a desejoId (à vista -> COMPRAR_A_VISTA)
         mockMvc.perform(post("/api/v1/recomendacoes/simular")
                         .cookie(ana, csrf)

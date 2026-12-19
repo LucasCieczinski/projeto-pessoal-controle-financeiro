@@ -297,4 +297,146 @@ describe('SimulatorComponent', () => {
 
     expect(navigateSpy).toHaveBeenCalledWith(['/login']);
   });
+
+  it('bloqueia envio de formulário inválido e envia cartaoId quando formaPagamento é CARTAO_CREDITO', async () => {
+    const simulateMock = vi.fn().mockReturnValue(
+      of(
+        createSimulationResponse({
+          descricao: 'Notebook Estudo',
+          valor: 3600,
+          formaPagamento: 'CARTAO_CREDITO',
+          parcelas: 6,
+          valorParcela: 600,
+          veredito: 'COMPRAR_PARCELADO',
+        }),
+      ),
+    );
+    const ctx = configure({ simulateFn: simulateMock });
+    await ctx.setup();
+
+    const fixture = TestBed.createComponent(SimulatorComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Inválido: campos obrigatórios vazios e parcelas fora do intervalo
+    component.onPaymentMethodChange('CARTAO_CREDITO');
+    component.simulationForm.patchValue({
+      descricao: '   ',
+      valor: '0,00',
+      parcelas: '49',
+    });
+    component.simulate();
+    fixture.detectChanges();
+
+    expect(simulateMock).not.toHaveBeenCalled();
+    expect(component.fieldInvalid('descricao')).toBe(true);
+    expect(component.fieldInvalid('valor')).toBe(true);
+    expect(component.fieldInvalid('parcelas')).toBe(true);
+
+    // Válido com seleção explícita de cartão
+    component.simulationForm.patchValue({
+      descricao: 'Notebook Estudo',
+      valor: '3.600,00',
+      parcelas: '6',
+      cartaoId: 'card-1',
+    });
+    component.simulate();
+    fixture.detectChanges();
+
+    expect(simulateMock).toHaveBeenCalledWith({
+      desejoId: null,
+      descricao: 'Notebook Estudo',
+      valor: 3600,
+      formaPagamento: 'CARTAO_CREDITO',
+      parcelas: 6,
+      cartaoId: 'card-1',
+      considerarSaldoMetas: false,
+    });
+  });
+
+  it('trata erros HTTP 400, 404, 0 e 401 em simulate() e saveResultAsWishlist()', async () => {
+    const waitResponse = createSimulationResponse({
+      descricao: 'Câmera Mirrorless',
+      valor: 9000,
+      veredito: 'AGUARDAR',
+    });
+    const simulateMock = vi
+      .fn()
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { campos: { valor: 'Valor fora do limite permitido.' } },
+            }),
+        ),
+      )
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 404,
+              error: { mensagem: 'Item não encontrado.' },
+            }),
+        ),
+      )
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(of(waitResponse))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+
+    const createWishMock = vi
+      .fn()
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { mensagem: 'Não foi possível criar o desejo.' },
+            }),
+        ),
+      )
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+
+    const ctx = configure({ simulateFn: simulateMock, createWishFn: createWishMock });
+    await ctx.setup();
+
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(SimulatorComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.simulationForm.patchValue({
+      descricao: 'Câmera Mirrorless',
+      valor: '9.000,00',
+    });
+
+    // 400 com mensagem de campo
+    component.simulate();
+    expect(component.simulationError).toBe('Valor fora do limite permitido.');
+
+    // 404
+    component.simulate();
+    expect(component.simulationError).toBe('Item não encontrado.');
+
+    // 0 (sem conexão)
+    component.simulate();
+    expect(component.simulationError).toContain('Não foi possível conectar ao servidor');
+
+    // Sucesso -> AGUARDAR -> erro 400 e depois 401 no atalho "Salvar como desejo"
+    component.simulate();
+    expect(component.canSaveAsWishlist).toBe(true);
+
+    component.saveResultAsWishlist();
+    expect(component.wishlistShortcutError).toBe('Não foi possível criar o desejo.');
+
+    component.saveResultAsWishlist();
+    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+
+    // 401 no simulate()
+    navigateSpy.mockClear();
+    component.simulate();
+    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+  });
 });

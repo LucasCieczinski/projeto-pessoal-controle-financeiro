@@ -32,15 +32,6 @@ button:disabled {
   opacity: 0.55;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
 .tabular-num,
 .kpi-value,
 .impact-numbers,
@@ -121,6 +112,11 @@ h1 {
   box-shadow: var(--shadow-sm);
   font-size: 14px;
   font-weight: 600;
+  transition: filter 180ms var(--ease-out);
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
 }
 
 .page-alert,
@@ -523,6 +519,11 @@ h1 {
   background: var(--surface);
   font-size: 13px;
   font-weight: 700;
+  transition: background 180ms var(--ease-out);
+
+  &:hover:not(:disabled) {
+    background: var(--surface-muted);
+  }
 }
 
 .impact-section,
@@ -690,6 +691,11 @@ h1 {
   background: var(--surface);
   font-size: 13px;
   font-weight: 600;
+  transition: background 180ms var(--ease-out);
+
+  &:hover:not(:disabled) {
+    background: var(--surface-muted);
+  }
 }
 
 .page-footnote {
@@ -736,7 +742,10 @@ h1 {
 
 @media (prefers-reduced-motion: reduce) {
   .secondary-link,
-  .text-action {
+  .text-action,
+  .primary-action,
+  .wishlist-shortcut,
+  .simulate-item-btn {
     transition: none;
   }
 }

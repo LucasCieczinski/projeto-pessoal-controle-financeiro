@@ -336,4 +336,28 @@ class PurchaseRecommendationEngineTest {
         assertThatThrownBy(() -> new PurchaseSimulationInput("Item", BigDecimal.TEN, PaymentMethod.PARCELADO, 49, null, false))
                 .isInstanceOf(InvalidRequestException.class);
     }
+
+    @Test
+    void evitaOverflowDeIntEmMesesParaEconomizarComMargemMinimaEValorExtremo() {
+        FinancialSnapshot snapshot = engine.buildSnapshot(
+                REF_DATE,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                List.of(new Income(UUID.randomUUID(), USER_ID, "Renda", new BigDecimal("100.01"), true)),
+                List.of(new RecurringExpense(UUID.randomUUID(), USER_ID, "Fixos", new BigDecimal("100.00"), 5, true)),
+                List.of(),
+                List.of(),
+                List.of()
+        );
+
+        PurchaseSimulationResult result = engine.simulate(
+                snapshot,
+                new PurchaseSimulationInput("Imóvel", new BigDecimal("30000000.00"), PaymentMethod.A_VISTA, 1, null, false),
+                List.of(),
+                null
+        );
+
+        assertThat(result.veredito()).isEqualTo(RecommendationVerdict.AGUARDAR);
+        assertThat(result.mesesParaEconomizar()).isEqualTo(Integer.MAX_VALUE);
+    }
 }

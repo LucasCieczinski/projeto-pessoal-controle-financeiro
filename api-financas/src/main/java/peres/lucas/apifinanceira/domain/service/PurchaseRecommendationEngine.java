@@ -713,7 +713,8 @@ public class PurchaseRecommendationEngine {
         if (capacidade.compareTo(ZERO) <= 0) {
             return null;
         }
-        return faltante.divide(capacidade, 0, RoundingMode.CEILING).intValue();
+        BigDecimal meses = faltante.divide(capacidade, 0, RoundingMode.CEILING);
+        return meses.min(BigDecimal.valueOf(Integer.MAX_VALUE)).intValue();
     }
 
     private BigDecimal sumActiveIncomes(List<Income> incomes) {
